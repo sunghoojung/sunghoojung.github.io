@@ -264,7 +264,7 @@ The readouts and the plan also believe the same things. Given the written plan's
 
 ## Conclusion
 
-For those curious to see how the model works and whether it can pass real hCaptcha challenges, look at my demo video on [X](https://x.com/sunny17347/status/2123201179224285296?a=uIyabZZl5ZeKyIY86U0&s=20)!
+For those curious to see how the model works and whether it can pass real hCaptcha challenges, look at my demo video on [X](https://x.com/sunghoo_jung/status/2123201179224285296?a=uIyabZZl5ZeKyIY86U0&s=20)!
 
 The model does show hints of generalization by completing tasks that weren't in the model's training set showing that it can adapt to newer challenges presented by hCaptcha. However, it still does falter a lot so in the future trying a better RL training method done in a better way compared to my failed GRPO experiment seems like a nice future experiment. However thank you for reading this article I have some more fun projects and more ideas I will be sharing in the future! Stay tuned.
 

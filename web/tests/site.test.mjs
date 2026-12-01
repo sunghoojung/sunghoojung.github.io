@@ -90,7 +90,7 @@ test("about page shows the photo, labs, and labelled contact links", () => {
   assert.match(html, /href="mailto:[^"]+"/);
   assert.match(html, /href="https:\/\/github\.com\/sunghoojung"/);
   assert.match(html, /href="https:\/\/www\.linkedin\.com\/in\/sunghoo-jung"/);
-  assert.match(html, /href="https:\/\/x\.com\/sunny17347"/);
+  assert.match(html, /href="https:\/\/x\.com\/sunghoo_jung"/);
   assert.match(
     html,
     /rel="canonical" href="https:\/\/sunghoojung\.github\.io\/?"/,
