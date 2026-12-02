@@ -60,8 +60,9 @@ export type Project = {
   title: string;
   // A short phrase that keeps the whole entry on one line.
   summary: string;
-  // Shown before the title, as [devpost] [github].
-  links: { label: "devpost" | "github"; href: string }[];
+  // Shown before the title, as [devpost] [github] [poster]. A poster is an
+  // image under public/images/projects.
+  links: { label: "devpost" | "github" | "poster"; href: string }[];
 };
 
 export const projects: Project[] = [
@@ -120,6 +121,15 @@ export const projects: Project[] = [
         label: "github",
         href: "https://github.com/sunghoojung/crime_lookup_nb",
       },
+    ],
+  },
+  {
+    id: "ng-autolns",
+    title: "NG-AutoLNS",
+    summary:
+      "A NASA NPWEE proposal for rover navigation with NeRF and Gaussian splatting",
+    links: [
+      { label: "poster", href: "/images/projects/ng-autolns-poster.webp" },
     ],
   },
   {

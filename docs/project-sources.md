@@ -35,14 +35,15 @@ The Google Scholar frame shows a saved copy of the profile; see the README.
 
 ## Projects
 
-Each project is one line: its links as `[devpost]` and `[github]`, its name,
-and a short phrase.
+Each project is one line: its links as `[devpost]`, `[github]`, and
+`[poster]`, its name, and a short phrase.
 
 - **Reverse Engineering Browser:** the public [repository](https://github.com/sunghoojung/reverse-engineering-browser) and its README.
 - **Astra NFT Bot:** `Sunghoo_Jung.tex` in the user's resume repository, for the team size and the Go backend role.
 - **LifeSaver:** the team's [Devpost submission](https://devpost.com/software/lifesaver-lnm0tz) and [repository](https://github.com/akhilm2223/yale). The placement follows Devpost.
 - **Alpha-synuclein Analysis:** the resume and the public [segment-classify-pipeline repository](https://github.com/sunghoojung/segment-classify-pipeline).
 - **New Brunswick Crime Tracker:** the team's [Devpost submission](https://devpost.com/software/new-brunswick-crime-tracker) and [repository](https://github.com/sunghoojung/crime_lookup_nb). It won the Social Good Track at HackRU Fall 2025, per Devpost.
+- **NG-AutoLNS:** the team's proposal, `MASTER PROPOSAL.pdf` (Team 8), supplied by the site owner on 2026-12-02, and the NPWEE program as stated in the owner's resume facts. It is a proposal, not a built system, and the line does not say NASA funded it. Sunghoo Jung is listed as Applied ML Scientist; Andres Martinez is the Principal Investigator.
 - **OpenSea Monitor:** the public [repository](https://github.com/sunghoojung/openseamonitor), whose requests vary a query parameter so OpenSea's Cloudflare cache never answers them. The $100,000 it made is as stated by the site owner (2026-11-24).
 
 The AI Video Detector, Neo Seoul, and Prosthetic Hand were removed from the
@@ -51,11 +52,16 @@ list at the site owner's request.
 ## Images
 
 Images are local, in `web/public/images`, converted to WebP and resized to at
-most 1200 pixels wide.
+most 1200 pixels wide, except the NG-AutoLNS poster (below).
 
-| Asset               | Origin                                                 |
-| ------------------- | ------------------------------------------------------ |
-| `sunghoo-jung.webp` | Profile photo supplied by the site owner on 2026-11-12 |
+| Asset                             | Origin                                                                                   |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| `sunghoo-jung.webp`               | Profile photo supplied by the site owner on 2026-11-12                                   |
+| `projects/ng-autolns-poster.webp` | The quad chart on page 9 of the NG-AutoLNS proposal, extracted at its native 1344 × 1009 |
 
 The project screenshots were removed on 2026-11-24, when the Projects page
 became a list.
+
+The NG-AutoLNS poster is only opened from its `[poster]` link, so it keeps the
+full resolution of its source and is lossless WebP, which keeps its small text
+sharp.

@@ -6,7 +6,7 @@ import { ExternalLink, SiteShell } from "../site-shell";
 export const metadata: Metadata = {
   title: `Projects | ${profile.name}`,
   description:
-    "Projects across browser tooling, applied machine learning, automation, and web apps.",
+    "Projects across browser tooling, applied machine learning, robotics, automation, and web apps.",
   alternates: { canonical: "/projects" },
 };
 

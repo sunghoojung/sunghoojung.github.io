@@ -144,14 +144,20 @@ test("each project is one line: its links, its name, and a short phrase", () => 
   const items = [...html.matchAll(/<li id="([^"]+)">([\s\S]*?)<\/li>/g)].map(
     ([, id, item]) => ({ id, item }),
   );
-  assert.equal(items.length, 6);
+  assert.equal(items.length, 7);
   for (const { id, item } of items) {
     const [tags, rest] = item.split('<strong class="project-title">');
     assert.ok(rest, `${id} has a title`);
     for (const [, href, label] of tags.matchAll(
       /\[<a href="([^"]+)"[^>]*>([^<]+)<\/a>\]/g,
     )) {
-      assert.equal(new URL(href).hostname, `${label}.com`, `${id}: ${label}`);
+      if (label === "poster") {
+        // A poster is an image published with the site.
+        assert.match(href, /^\/images\/projects\/[^/]+\.webp$/, id);
+        assert.ok(existsSync(new URL(href.slice(1), out)), `${href} exists`);
+      } else {
+        assert.equal(new URL(href).hostname, `${label}.com`, `${id}: ${label}`);
+      }
     }
     const [title, summary] = rest.split("</strong>\u00a0- ");
     assert.ok(summary, `${id}: a no-break space joins the dash to the title`);
@@ -167,6 +173,10 @@ test("each project is one line: its links, its name, and a short phrase", () => 
   assert.match(html, /New Brunswick Crime Tracker/);
   assert.match(html, /OpenSea Monitor/);
   assert.match(html, /\$100,000/);
+  assert.match(
+    html,
+    /<li id="ng-autolns"><span class="project-tag">\[<a href="\/images\/projects\/ng-autolns-poster\.webp"[^>]*>poster<\/a>\]/,
+  );
 });
 
 test("blog lists each post and exports a page for it", () => {
