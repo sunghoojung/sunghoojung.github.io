@@ -155,6 +155,13 @@ test("each project is one line: its links, its name, and a short phrase", () => 
         // A poster is an image published with the site.
         assert.match(href, /^\/images\/projects\/[^/]+\.webp$/, id);
         assert.ok(existsSync(new URL(href.slice(1), out)), `${href} exists`);
+      } else if (label === "site") {
+        // A site is a standalone page published under public/.
+        assert.match(href, /^\/[a-z0-9-]+\/$/, id);
+        assert.ok(
+          existsSync(new URL(`${href.slice(1)}index.html`, out)),
+          `${href} exists`,
+        );
       } else {
         assert.equal(new URL(href).hostname, `${label}.com`, `${id}: ${label}`);
       }
