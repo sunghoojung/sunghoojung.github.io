@@ -14,6 +14,11 @@ The application lives in `web`.
 - `web/public/images` holds the profile photo and project images.
 - `web/editor` is the post editor, which exists only under `npm run dev`.
 
+`web/public/reverse-engineering-browser` is a standalone page for the Reverse
+Engineering Browser project, published as written at
+`/reverse-engineering-browser/`. It is the one page that runs a script (its
+scroll scenes) and it does not use the shared header and footer.
+
 Content sources and the list of excluded material are in
 [`docs/project-sources.md`](docs/project-sources.md).
 

@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reverse Engineering Browser</title>
+<meta name="description" content="A research build of Brave that records what a page really does, and Origin Trace, the Mac app that lets you walk it back.">
+<link rel="icon" href="assets/origin-trace-icon.png">
+<link rel="canonical" href="https://sunghoojung.github.io/reverse-engineering-browser/">
+<meta property="og:title" content="Reverse Engineering Browser">
+<meta property="og:description" content="A research build of Brave that records what a page really does, and the Mac app that lets you walk it back.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sunghoojung.github.io/reverse-engineering-browser/">
+<style>
+:root {
+  /* Layout idea: a scroll film. Black stage, large centered type, and the
+     Origin Trace window pinned while scrolling drives what it shows. The
+     window keeps the app's own palette so it reads as the real product. */
+  color-scheme: dark;
+  --bg: #000;
+  --tile: #101013;
+  --tile-2: #18181d;
+  --hair: #2a2a31;
+  --text: #f5f5f7;
+  --muted: #a1a1a6;
+  --faint: #6e6e73;
+  --iris: #c4a7e7; --foam: #9ccfd8; --gold: #f6c177; --rose: #ea9a97; --love: #eb6f92; --pine: #4fa0c1;
+  /* app planes */
+  --a-base: #232136; --a-surface: #2a273f; --a-overlay: #393552; --a-line: #44415a; --a-text: #e0def4; --a-muted: #b0abc7; --a-faint: #908caa;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --gutter: clamp(20px, 5vw, 56px);
+  --nav: 48px;
+}
+* { box-sizing: border-box; }
+html { overflow-x: clip; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 17px; line-height: 1.47; -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+p { margin: 0; }
+h1, h2, h3 { margin: 0; font-weight: 700; letter-spacing: -0.035em; line-height: 1.04; text-wrap: balance; }
+:focus-visible { outline: 2px solid var(--foam); outline-offset: 3px; border-radius: 6px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 var(--gutter); }
+.g { background: linear-gradient(95deg, var(--iris), var(--rose) 55%, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.kick { font-size: clamp(1rem, 1.6vw, 1.3rem); font-weight: 600; color: var(--k, var(--iris)); letter-spacing: -0.01em; }
+.sub { color: var(--muted); font-size: clamp(1.05rem, 1.7vw, 1.4rem); font-weight: 500; letter-spacing: -0.012em; line-height: 1.3; max-width: 34em; text-wrap: balance; }
+.big { font-size: clamp(2.3rem, 6.2vw, 5rem); }
+.k-request { --k: var(--rose); } .k-script { --k: var(--foam); } .k-wasm { --k: var(--iris); }
+.k-dynamic { --k: var(--gold); } .k-gap { --k: var(--love); } .k-doc { --k: var(--pine); } .k-quiet { --k: var(--a-faint); }
+
+/* nav */
+.nav { position: fixed; inset: 0 0 auto 0; z-index: 50; height: var(--nav); background: rgba(0,0,0,.72); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid rgba(255,255,255,.08); }
+.nav .wrap { height: 100%; display: flex; align-items: center; gap: 28px; font-size: 12.5px; }
+.brand { display: flex; align-items: center; gap: 9px; text-decoration: none; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.brand img { width: 22px; height: 22px; border-radius: 6px; }
+.nav nav { display: flex; gap: 26px; margin-left: auto; }
+.nav nav a { text-decoration: none; color: #d2d2d7; opacity: .8; }
+.nav nav a:hover { opacity: 1; }
+.pill { display: inline-flex; align-items: center; text-decoration: none; border-radius: 980px; font-weight: 500; padding: 5px 13px; background: var(--iris); color: #17131f; font-size: 12.5px; }
+.pill.lg { padding: 12px 24px; font-size: 17px; }
+.pill:hover { background: #d6c1f1; }
+.more { color: var(--iris); text-decoration: none; font-size: 17px; }
+.more::after { content: " ›"; }
+.more:hover { text-decoration: underline; }
+@media (max-width: 800px) { .nav nav { display: none; } .nav .pill { margin-left: auto; } }
+
+/* pinned scenes */
+.scene { position: relative; }
+.pin { position: sticky; top: 0; height: 100vh; height: 100svh; padding-top: var(--nav); overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); }
+.cap-stack { position: relative; }
+.cap-stack > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: clamp(8px, 1.4vh, 16px); padding: 0 var(--gutter); opacity: 0; transform: translateY(18px) scale(.985); transition: opacity .45s ease, transform .6s cubic-bezier(.2,.7,.2,1); pointer-events: none; }
+.cap-stack > div.on { opacity: 1; transform: none; pointer-events: auto; }
+.stagebox { min-height: 0; min-width: 0; display: grid; place-items: center; padding: 0 var(--gutter) clamp(16px, 3vh, 36px); position: relative; }
+.stagebox::before { content: ""; position: absolute; width: min(900px, 90vw); height: 70%; top: 12%; left: 50%; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(196,167,231,.26), rgba(234,154,151,.10) 55%, transparent); filter: blur(30px); pointer-events: none; }
+.fit { position: relative; }
+.fit > .win { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+
+/* scene 1: hero + lineage */
+#trace { height: 760vh; }
+#trace .pin { grid-template-rows: minmax(270px, 47vh) minmax(0, 1fr); }
+#trace .cap-stack h1 { font-size: clamp(2.7rem, 7.6vw, 6rem); }
+#trace .cta { display: flex; flex-wrap: wrap; gap: 14px 26px; align-items: center; justify-content: center; margin-top: 6px; }
+#trace .lift { transform: translateY(calc((1 - var(--e, 0)) * 24vh)) scale(calc(1.3 - .3 * var(--e, 0))); transform-origin: 50% 0; will-change: transform; }
+.hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 12px; color: var(--faint); letter-spacing: .04em; opacity: calc(1 - var(--e, 0) * 3); pointer-events: none; z-index: 3; text-shadow: 0 0 12px #000; }
+.hint::after { content: ""; display: block; width: 1px; height: 22px; background: var(--faint); margin: 8px auto 0; animation: drip 1.8s ease-in-out infinite; transform-origin: top; }
+@keyframes drip { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
+
+/* app window */
+.win { background: var(--a-base); color: var(--a-text); border: 1px solid var(--a-line); border-radius: 14px; box-shadow: 0 50px 120px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(0,0,0,.5); overflow: hidden; font-size: 13px; line-height: 1.4; display: flex; flex-direction: column; text-align: left; }
+.win-bar { flex: none; height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--a-overlay); font-weight: 600; }
+.dots { display: flex; gap: 7px; margin-right: 6px; }
+.dots i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; } .dots i:nth-child(2) { background: #febc2e; } .dots i:nth-child(3) { background: #28c840; }
+.win-bar .state { color: var(--a-faint); font-weight: 400; }
+.win-bar .state::before { content: "●"; color: var(--foam); margin-right: 6px; font-size: 9px; vertical-align: 1px; }
+.win-bar .tag { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--gold); border: 1px solid rgba(246,193,119,.45); border-radius: 99px; padding: 2px 8px; }
+.statusbar { flex: none; display: flex; gap: 16px; padding: 6px 14px; border-top: 1px solid var(--a-overlay); color: var(--a-faint); font-size: 11px; white-space: nowrap; }
+.statusbar b { color: var(--foam); font-weight: 500; }
+
+.lin { list-style: none; margin: 0; padding: 6px 0; flex: none; }
+.lin li { display: grid; grid-template-columns: 34px 1fr auto; gap: 2px 10px; align-items: center; padding: 9px 16px 9px 14px; border-left: 2px solid transparent; position: relative; opacity: .16; transition: opacity .45s, background .3s; }
+#trace[data-step="0"] .lin li { opacity: 1; }
+.lin li.seen { opacity: .62; }
+.lin li.on { opacity: 1; background: var(--a-overlay); border-left-color: var(--k); }
+.lin .pip { width: 11px; height: 11px; border-radius: 3px; background: var(--k); justify-self: center; position: relative; z-index: 1; box-shadow: 0 0 0 4px var(--a-base); transition: box-shadow .3s; }
+.lin li.on .pip { box-shadow: 0 0 0 4px var(--a-overlay), 0 0 18px 3px var(--k); }
+.lin .t { font-family: var(--mono); font-size: 12.5px; }
+.lin .s { color: var(--a-faint); font-size: 12px; grid-column: 2; }
+.lin .rel { grid-row: 1 / span 2; grid-column: 3; font-size: 11.5px; color: var(--a-muted); }
+.lin .k-gap .rel, .lin .k-gap .t { color: var(--love); }
+.lin li:not(:last-child)::after { content: ""; position: absolute; left: 30px; top: 50%; height: 100%; border-left: 2px solid var(--a-line); }
+.lin li[data-link="shared"]::after { border-left-style: dashed; }
+.lin li[data-link="adjacent"]::after { border-left-style: dotted; }
+.lin li[data-link="gap"]::after { border-left-color: transparent; }
+.lin-detail { flex: 1; margin: 0; border-top: 1px solid var(--a-overlay); padding: 14px 16px; display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; align-content: start; background: var(--a-surface); }
+.lin-detail dt { color: var(--a-faint); }
+.lin-detail dd { margin: 0; font-family: var(--mono); font-size: 12px; }
+
+/* scene 2: lit words */
+#words { height: 240vh; }
+#words .pin { place-items: center; }
+#words p { font-size: clamp(1.7rem, 4.4vw, 3.6rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.12; max-width: 1000px; padding: 0 var(--gutter); }
+#words span { color: #2c2c31; transition: color .25s; }
+#words span.lit { color: var(--text); }
+#words span.lit.hi { color: var(--rose); }
+
+/* pipeline */
+.band { padding: clamp(90px, 14vh, 170px) 0; }
+.band[id] { scroll-margin-top: 84px; }
+.head { display: grid; gap: 14px; justify-items: center; text-align: center; margin-bottom: clamp(40px, 7vh, 80px); }
+.pipe { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: relative; }
+.pipe::before, .pipe i.fill { content: ""; position: absolute; left: 8px; right: 8px; top: 7px; height: 2px; background: var(--hair); }
+.pipe i.fill { background: linear-gradient(90deg, var(--rose), var(--iris)); right: auto; width: calc((100% - 16px) * var(--q, 0)); box-shadow: 0 0 14px var(--iris); }
+.stage { padding: 34px 16px 0 0; position: relative; opacity: .28; transition: opacity .5s; }
+.stage.lit { opacity: 1; }
+.stage::before { content: ""; position: absolute; top: 0; left: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); border: 2px solid var(--hair); transition: border-color .4s, background .4s, box-shadow .4s; z-index: 1; }
+.stage.lit::before { border-color: var(--iris); background: var(--iris); box-shadow: 0 0 16px var(--iris); }
+.stage small { display: block; color: var(--faint); font-size: 12px; letter-spacing: .02em; margin-bottom: 4px; }
+.stage h3 { font-size: 1.15rem; letter-spacing: -0.02em; margin-bottom: 8px; }
+.stage p { color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
+@media (max-width: 900px) {
+  .pipe { grid-template-columns: 1fr; gap: 30px; }
+  .pipe::before { left: 7px; right: auto; top: 8px; bottom: 8px; width: 2px; height: auto; }
+  .pipe i.fill { left: 7px; top: 8px; width: 2px; height: calc((100% - 16px) * var(--q, 0)); background: linear-gradient(180deg, var(--rose), var(--iris)); }
+  .stage { padding: 0 0 0 38px; }
+}
+
+/* scene 3: workspaces */
+#ws { height: 620vh; }
+#ws .pin { grid-template-rows: minmax(170px, 27vh) minmax(0, 1fr) auto; }
+.segs { display: flex; justify-content: center; min-width: 0; padding: 0 var(--gutter) clamp(14px, 3vh, 28px); }
+.segs div { display: flex; gap: 2px; padding: 4px; border-radius: 980px; background: rgba(40,40,46,.8); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); max-width: 100%; overflow-x: auto; }
+.segs button { all: unset; cursor: pointer; padding: 8px 16px; border-radius: 980px; font-size: 14px; color: var(--muted); white-space: nowrap; transition: background .3s, color .3s; }
+.segs button[aria-pressed="true"] { background: var(--text); color: #000; }
+.segs button:focus-visible { outline: 2px solid var(--foam); outline-offset: 2px; }
+.ws { flex: 1; min-height: 0; display: grid; grid-template-columns: 180px minmax(0, 1fr); }
+.ws-side { border-right: 1px solid var(--a-overlay); padding: 12px 10px; display: flex; flex-direction: column; gap: 3px; }
+.ws-side .lbl { font-size: 10px; letter-spacing: .1em; color: var(--a-faint); padding: 8px 8px 4px; font-weight: 600; }
+.ws-side span.it { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 7px; font-weight: 600; color: var(--a-muted); font-size: 13.5px; transition: background .3s, color .3s; }
+.ws-side span.it::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--k); }
+.ws-side span.it.on { background: var(--a-overlay); color: var(--a-text); }
+.ws-side kbd { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--a-faint); }
+.ws-main { position: relative; min-width: 0; }
+.panel { position: absolute; inset: 0; display: flex; flex-direction: column; opacity: 0; transform: translateY(10px); transition: opacity .4s, transform .5s cubic-bezier(.2,.7,.2,1); }
+.panel.on { opacity: 1; transform: none; }
+.panel > .body { flex: 1; min-height: 0; overflow: hidden; }
+table.m { border-collapse: collapse; width: 100%; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+table.m th { text-align: left; font-family: var(--sans); font-weight: 500; color: var(--a-muted); padding: 8px 12px; border-bottom: 1px solid var(--a-overlay); white-space: nowrap; }
+table.m td { padding: 8px 12px; white-space: nowrap; border-bottom: 1px solid rgba(57,53,82,.55); }
+table.m tr.sel td { background: var(--a-overlay); }
+table.m tr.sel td:first-child { box-shadow: inset 2px 0 var(--iris); }
+table.m .dim { color: var(--a-faint); } table.m .mut { color: var(--gold); }
+.kd { display: inline-block; width: 7px; height: 7px; border-radius: 2px; background: var(--k); margin-right: 8px; }
+.two { display: grid; grid-template-columns: 1.15fr 1fr; height: 100%; }
+.two > * { min-width: 0; } .two > :last-child { border-left: 1px solid var(--a-overlay); }
+.tabs-m { display: flex; gap: 14px; padding: 9px 14px 0; border-bottom: 1px solid var(--a-overlay); color: var(--a-muted); white-space: nowrap; overflow: hidden; }
+.tabs-m span { padding-bottom: 8px; }
+.tabs-m .on { color: var(--a-text); box-shadow: inset 0 -2px var(--iris); font-weight: 600; }
+pre.code { margin: 0; font-family: var(--mono); font-size: 12px; line-height: 1.7; white-space: pre; overflow: hidden; padding: 14px; color: var(--a-text); }
+pre.code .c { color: var(--a-faint); } pre.code .s { color: var(--gold); } pre.code .f { color: var(--foam); } pre.code .w { color: var(--iris); }
+pre.code mark { background: rgba(234,154,151,.26); color: var(--a-text); border-radius: 3px; padding: 1px 3px; }
+.pane-h { display: flex; justify-content: space-between; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--a-overlay); color: var(--a-muted); font-weight: 600; white-space: nowrap; }
+.pane-h small { font-family: var(--mono); font-weight: 400; color: var(--a-faint); font-size: 11px; }
+.note { border-left: 2px solid var(--gold); background: var(--a-surface); padding: 9px 14px; color: var(--a-muted); }
+.chip { display: inline-block; font-family: var(--mono); font-size: 10.5px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--k); color: var(--k); }
+.fam { display: grid; grid-template-columns: 124px 1fr 40px; gap: 4px 10px; align-items: center; padding: 7px 14px; }
+.fam .bar { height: 8px; border-radius: 2px; background: var(--k); min-width: 3px; transform-origin: left; }
+.fam .n { font-family: var(--mono); font-size: 12px; text-align: right; }
+.fam small { grid-column: 2 / 4; font-family: var(--mono); font-size: 11px; color: var(--a-faint); }
+.render { margin: 14px; border: 1px solid var(--a-overlay); border-radius: 8px; overflow: hidden; background: var(--a-surface); }
+.render canvas { display: block; width: 100%; height: auto; background: #fff; }
+.render ol { margin: 0; padding: 10px 14px 12px 34px; font-family: var(--mono); font-size: 11.5px; color: var(--a-muted); }
+.quad { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; height: 100%; }
+.quad > div { border: 0 solid var(--a-overlay); min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.quad > div:nth-child(odd) { border-right-width: 1px; } .quad > div:nth-child(-n+2) { border-bottom-width: 1px; }
+.quad .pane-h span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--k); margin-right: 8px; }
+.quad svg { width: 100%; height: 100%; display: block; }
+
+/* scene: graphs */
+#graphs { height: 640vh; }
+#graphs .pin { grid-template-rows: minmax(170px, 26vh) minmax(0, 1fr); }
+.gstage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--a-base); }
+.gl { position: absolute; inset: 0; opacity: 0; transition: opacity .5s; pointer-events: none; }
+.gl.on { opacity: 1; }
+.cam { position: absolute; inset: 0; transform-origin: 0 0; transition: transform 1s cubic-bezier(.3,.7,.2,1); }
+.glA.zoom .cam { transform: scale(1.7) translate(58px, -99px); }
+.band-r { position: absolute; left: 0; right: 0; }
+.band-r span { position: absolute; right: 118px; top: 8px; font-family: var(--mono); font-size: 10px; color: var(--a-faint); }
+.gl svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.gl path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; transition: opacity .5s, stroke-width .4s; }
+.gl polygon { fill: currentColor; transition: opacity .5s; }
+.glA path { stroke-dasharray: 1; stroke-dashoffset: var(--draw, 0); }
+.glA polygon { opacity: calc(1 - var(--draw, 0) * 4); }
+.e-call { color: var(--foam); } .e-await { color: var(--gold); } .e-cross { color: var(--love); } .e-req { color: var(--rose); } .e-flow { color: var(--a-faint); } .e-back { color: var(--iris); }
+.glA.sel path:not(.lit), .glA.sel polygon:not(.lit) { opacity: .16; }
+.glA.sel path.lit { stroke-width: 3.6; filter: drop-shadow(0 0 5px currentColor); }
+.fc { position: absolute; width: 300px; background: var(--a-surface); border: 1px solid color-mix(in srgb, var(--k) 60%, transparent); border-radius: 6px; font-family: var(--mono); font-size: 10.5px; line-height: 18px; overflow: hidden; transition: opacity .5s, filter .5s, box-shadow .5s; }
+.fc .fh { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 8px; background: color-mix(in srgb, var(--k) 24%, var(--a-surface)); }
+.fc .fh b { font-family: var(--sans); font-size: 12px; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc .fh i { font-style: normal; border: 1px solid var(--a-line); border-radius: 3px; padding: 0 5px; line-height: 14px; color: var(--a-muted); }
+.fc .fh span { border-radius: 99px; padding: 0 7px; line-height: 15px; font-size: 9px; font-weight: 700; background: var(--k); color: #1d1a2c; }
+.fc .fl { padding: 0 8px; color: var(--a-faint); white-space: nowrap; }
+.fc .fr { display: grid; grid-template-columns: 46px 66px minmax(0, 1fr) auto 12px; gap: 0 6px; padding: 0 8px; white-space: nowrap; border-top: 1px solid rgba(68,65,90,.5); transition: background .4s; }
+.fc .fr > :first-child { color: var(--a-faint); } .fc .fr small { font-size: 9.5px; color: var(--a-muted); } .fc .fr u { text-decoration: none; color: var(--a-faint); text-align: right; }
+.fc .fr > :nth-child(3) { overflow: hidden; text-overflow: ellipsis; }
+.m-call { color: var(--foam); } .m-await { color: var(--gold); } .m-cross { color: var(--love); } .m-req { color: var(--rose); }
+.fc em { font-style: normal; }
+.glA.sel .fc:not(.lit) { opacity: .34; filter: saturate(.25); }
+.glA.sel .fc.pick { box-shadow: 0 0 0 2px var(--k), 0 0 26px color-mix(in srgb, var(--k) 60%, transparent); }
+.glA.sel .fr.mark { background: color-mix(in srgb, var(--rose) 22%, transparent); box-shadow: inset 2px 0 var(--rose); }
+.glA.zoom .fr.x { background: color-mix(in srgb, var(--love) 24%, transparent); box-shadow: inset 2px 0 var(--love); }
+.mini { position: absolute; right: 12px; bottom: 12px; width: 94px; height: 48px; background: rgba(25,23,36,.85); border: 1px solid var(--a-line); border-radius: 4px; overflow: hidden; }
+.mini b { position: absolute; border-radius: 1px; background: var(--k); opacity: .85; }
+.mini s { position: absolute; inset: 0; border: 1px solid var(--a-text); border-radius: 3px; transition: all 1s cubic-bezier(.3,.7,.2,1); }
+.glA.zoom .mini s { inset: 9px 49px 13px 3px; }
+.bb { position: absolute; width: 200px; background: var(--a-surface); border: 1px solid var(--a-line); border-radius: 6px; font-family: var(--mono); font-size: 10.5px; line-height: 17px; overflow: hidden; }
+.bb .fh { display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 8px; background: var(--a-overlay); color: var(--iris); }
+.bb .fh i { font-style: normal; border: 1px solid var(--a-line); border-radius: 3px; padding: 0 5px; line-height: 13px; color: var(--a-muted); }
+.bb div.r { display: grid; grid-template-columns: 36px 1fr; padding: 0 8px; white-space: nowrap; }
+.bb div.r span:first-child { color: var(--a-faint); }
+.bb.sel { border-color: var(--iris); box-shadow: 0 0 0 1px var(--iris), 0 0 24px rgba(196,167,231,.4); }
+.bb.stub { width: 130px; border-style: dashed; padding: 3px 8px; color: var(--a-muted); }
+.gl text { font-family: var(--mono); font-size: 10px; fill: var(--a-muted); }
+.gh { position: absolute; left: 14px; top: 10px; font-family: var(--mono); font-size: 11px; color: var(--a-muted); }
+.vn { position: absolute; height: 50px; border-radius: 8px; border: 1px solid var(--a-line); background: var(--a-surface); padding: 7px 12px; font-family: var(--mono); font-size: 11px; line-height: 17px; white-space: nowrap; overflow: hidden; }
+.vn small { display: block; color: var(--a-faint); font-size: 10px; }
+.vn.seed { height: 70px; border-color: var(--foam); box-shadow: 0 0 0 1px var(--foam), 0 0 30px rgba(156,207,216,.35); padding-top: 10px; }
+.vn.seed b { color: var(--foam); font-family: var(--sans); font-size: 10px; letter-spacing: .08em; display: block; }
+.vh { position: absolute; top: 44px; font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--a-muted); }
+.glC path { stroke-width: 1.6; }
+.glC path.mem { stroke-dasharray: 6 5; } .glC path.dec { stroke-dasharray: 1.5 5; }
+
+/* scene 4: quiet */
+#quiet { height: 300vh; }
+#quiet .pin { place-items: center; }
+#quiet .inner { display: grid; gap: clamp(18px, 3.5vh, 40px); justify-items: center; text-align: center; padding: 0 var(--gutter); }
+.strike { list-style: none; margin: 0; padding: 0; font-size: clamp(1.5rem, 4.4vw, 3.5rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; }
+.strike li { position: relative; display: table; margin: 0 auto; color: var(--text); transition: color .5s; }
+.strike li::after { content: ""; position: absolute; left: -2%; right: -2%; top: 54%; height: .09em; background: var(--love); border-radius: 9px; transform: scaleX(0); transform-origin: left; transition: transform .5s cubic-bezier(.6,0,.2,1); }
+.strike li.x { color: #3a3a40; }
+.strike li.x::after { transform: scaleX(1); }
+.strike li.keep { color: #3a3a40; margin-top: .35em; }
+.strike li.keep::after { display: none; }
+.strike li.keep.lit { color: var(--foam); text-shadow: 0 0 40px rgba(156,207,216,.5); }
+#quiet .fine { color: var(--faint); font-size: 14px; max-width: 36em; opacity: 0; transition: opacity .6s; }
+#quiet .fine.lit { opacity: 1; }
+
+/* reveal */
+.rv { opacity: 0; transform: translateY(36px); transition: opacity .8s ease, transform .9s cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0s); }
+.rv.in { opacity: 1; transform: none; }
+
+/* tiles */
+.tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+.tile { background: var(--tile); border-radius: 28px; padding: clamp(24px, 3vw, 38px); display: flex; flex-direction: column; gap: 10px; min-height: 250px; grid-column: span 2; position: relative; overflow: hidden; }
+.tile.w3 { grid-column: span 3; } .tile.w6 { grid-column: span 6; }
+.tile .num { font-size: clamp(3.2rem, 7vw, 5.6rem); font-weight: 700; letter-spacing: -0.05em; line-height: .95; }
+.tile h3 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); }
+.tile p { color: var(--muted); font-size: 1rem; max-width: 30em; }
+.tile .foot { margin-top: auto; padding-top: 14px; }
+.tile kbd { font-family: var(--sans); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips span { font-size: 12.5px; padding: 4px 11px; border-radius: 99px; background: var(--tile-2); color: #d2d2d7; }
+.tile.cert { grid-column: span 3; min-height: 0; }
+@media (max-width: 900px) { .tile, .tile.w3 { grid-column: span 3; } }
+@media (max-width: 620px) { .tile, .tile.w3, .tile.cert { grid-column: span 6; min-height: 0; } }
+.cert i { display: block; height: 0; border-top: 4px solid var(--text); margin: 2px 0 14px; width: 100%; }
+.cert.dash i { border-top-style: dashed; } .cert.dot i { border-top-style: dotted; }
+.cert.cut i { border-image: linear-gradient(to right, var(--love) 36%, transparent 36%, transparent 64%, var(--love) 64%) 1; }
+
+/* agents */
+.agents { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+@media (max-width: 900px) { .agents { grid-template-columns: 1fr; } }
+.levels { list-style: none; padding: 0; margin: 28px 0 0; border-left: 2px solid var(--hair); }
+.levels li { padding: 10px 0 10px 22px; position: relative; }
+.levels li::before { content: ""; position: absolute; left: -7px; top: 17px; width: 12px; height: 12px; border-radius: 50%; background: var(--lv); box-shadow: 0 0 0 4px var(--tile); }
+.levels b { color: var(--lv); display: block; font-size: 1.05rem; }
+.levels span { color: var(--muted); font-size: 0.95rem; }
+.dock { font-size: 13px; }
+.dock .msg { padding: 12px 14px; border-bottom: 1px solid var(--a-overlay); }
+.dock .who { color: var(--a-faint); font-size: 11px; margin-bottom: 3px; }
+.dock .tool { font-family: var(--mono); font-size: 11.5px; color: var(--a-muted); padding: 7px 14px; border-bottom: 1px solid var(--a-overlay); display: flex; gap: 10px; }
+.dock .tool::before { content: "▸"; color: var(--foam); }
+.dock .tool em { margin-left: auto; font-style: normal; color: var(--a-faint); }
+.dock .ask { margin: 12px 14px; border: 1px solid var(--gold); border-radius: 8px; padding: 12px; display: grid; gap: 10px; background: rgba(246,193,119,.08); }
+.dock .ask div { display: flex; gap: 8px; }
+.dock .fake { font-weight: 600; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--a-line); background: var(--a-surface); }
+.dock .fake.go { background: var(--gold); color: #2a2110; border-color: var(--gold); }
+.dock cite { font-style: normal; font-family: var(--mono); font-size: 11px; color: var(--iris); border-bottom: 1px dotted var(--iris); }
+code { font-family: var(--mono); font-size: .86em; background: rgba(255,255,255,.08); border-radius: 5px; padding: 1px 6px; }
+.win code { background: var(--a-surface); }
+
+/* ledger */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 28px; }
+.filters button { all: unset; cursor: pointer; font-size: 14px; padding: 7px 15px; border-radius: 980px; background: var(--tile-2); color: var(--muted); transition: background .2s, color .2s; }
+.filters button:hover { color: var(--text); }
+.filters button[aria-pressed="true"] { background: var(--text); color: #000; }
+.filters button:focus-visible { outline: 2px solid var(--foam); outline-offset: 2px; }
+.ledger { border-top: 1px solid var(--hair); }
+.row { display: grid; grid-template-columns: 150px minmax(0, 280px) minmax(0, 1fr); gap: 4px 28px; padding: 15px 0; border-bottom: 1px solid #1c1c21; align-items: baseline; }
+.row[hidden] { display: none; }
+.row .ws-tag { font-size: 12px; font-weight: 600; color: var(--k); letter-spacing: .02em; }
+.row .nm { font-weight: 600; }
+.row .ds { color: var(--muted); font-size: 0.96rem; }
+.count { color: var(--faint); font-size: 13px; margin-top: 16px; text-align: center; }
+@media (max-width: 820px) { .row { grid-template-columns: 1fr; } }
+
+/* install + end */
+.install { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 900px) { .install { grid-template-columns: 1fr; } }
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; display: grid; gap: 20px; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 46px 1fr; }
+.steps li::before { content: counter(s); font-size: 2.4rem; font-weight: 700; letter-spacing: -0.04em; line-height: 1; color: var(--iris); }
+.steps h3 { font-size: 1.2rem; letter-spacing: -0.02em; margin-bottom: 4px; }
+.steps p { color: var(--muted); font-size: 0.98rem; }
+.tile pre.code { color: #d2d2d7; padding: 0; font-size: 12.5px; overflow-x: auto; }
+.limits { margin: 0; padding-left: 18px; color: var(--muted); display: grid; gap: 8px; font-size: 0.95rem; }
+.end { text-align: center; padding: clamp(110px, 20vh, 220px) var(--gutter); display: grid; gap: 26px; justify-items: center; }
+.end .cta { display: flex; flex-wrap: wrap; gap: 14px 26px; align-items: center; justify-content: center; }
+footer { border-top: 1px solid #1c1c21; padding: 22px 0 40px; color: var(--faint); font-size: 12px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
+footer nav { display: flex; gap: 20px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rv, .cap-stack > div, .panel { transition: none; transform: none; }
+  .hint::after { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/origin-trace-icon.png" alt="">Reverse Engineering Browser</a>
+    <nav aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#ws">Workspaces</a>
+      <a href="#graphs">Graphs</a>
+      <a href="#more">Features</a>
+      <a href="#agents">Agents</a>
+      <a href="#everything">Everything</a>
+      <a href="#install">Install</a>
+    </nav>
+    <a class="pill" href="https://github.com/sunghoojung/reverse-engineering-browser/releases/latest">Download</a>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- Scene 1: hero, then the lineage walks back as you scroll -->
+<section class="scene" id="trace" data-scene="trace" data-step="0">
+  <div class="pin">
+    <div class="cap-stack">
+      <div class="on" data-c="0">
+        <p class="kick">Reverse Engineering Browser</p>
+        <h1>Every request<br>has a <span class="g">past.</span></h1>
+        <p class="sub">A research build of Brave that records what a page really does. And the Mac app that lets you walk it back.</p>
+        <div class="cta"><a class="pill lg" href="https://github.com/sunghoojung/reverse-engineering-browser/releases/latest">Download</a><a class="more" href="#how">See how it works</a></div>
+      </div>
+      <div data-c="1" class="k-request"><p class="kick">Start anywhere</p><h2 class="big">Pick a request.</h2><p class="sub">Any header, cookie or body field. This one carries a signature.</p></div>
+      <div data-c="2" class="k-script"><p class="kick">Recorded link</p><h2 class="big">Find the script that sent it.</h2><p class="sub">The engine saw this exact stack start the request.</p></div>
+      <div data-c="3" class="k-wasm"><p class="kick">Recorded link</p><h2 class="big">Follow it into WebAssembly.</h2><p class="sub">JavaScript crossed into the module through one exported function.</p></div>
+      <div data-c="4" class="k-script"><p class="kick">Shared identifiers</p><h2 class="big">See what it read on the way.</h2><p class="sub">A canvas readback in the same context. Correlated, and drawn dashed to say so.</p></div>
+      <div data-c="5" class="k-gap"><p class="kick">Gap</p><h2 class="big">Know where the trail ends.</h2><p class="sub">No recorded link means a gap row, with its reason. No caller is guessed.</p></div>
+      <div data-c="6" class="k-dynamic"><p class="kick">Time-adjacent only</p><h2 class="big">And what just happened nearby.</h2><p class="sub">Shown and labelled. Never counted as cause.</p></div>
+    </div>
+    <div class="stagebox">
+      <div class="lift">
+        <div class="fit" data-w="760" data-h="486">
+          <div class="win" style="width:760px;height:486px" aria-label="Example of a request lineage in Origin Trace">
+            <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span>Origin Trace <span class="state">Flow · Lineage</span><span class="tag">example trace</span></div>
+            <ol class="lin" id="lin">
+              <li class="k-request" data-link="observed" data-rel="Selected request" data-why="The exact request-start event chosen in Traffic." data-id="S1:R10:1007" data-val='body.sig = "9f3c2a71…e1"'>
+                <span class="pip"></span><span class="t">network · request_started</span><span class="rel">Selected request</span><span class="s">POST shop.example.test/api/checkout/sign</span></li>
+              <li class="k-script" data-link="observed" data-rel="Observed parent" data-why="A recorded parent event. The engine saw this stack start the request." data-id="S1:R10:1004 · artifact 107" data-val="app.4f1c.js  line 1, column 48211">
+                <span class="pip"></span><span class="t">script · fetch call site</span><span class="rel">Recorded link</span><span class="s">app.4f1c.js:1:48211</span></li>
+              <li class="k-wasm" data-link="shared" data-rel="Observed parent" data-why="JavaScript crossed into the module through its exported function." data-id="S1:R10:0988 · artifact 302" data-val='guard.wasm  func[212]  export "sign"  sha256 a91e…07c4'>
+                <span class="pip"></span><span class="t">wasm · export sign → func[212]</span><span class="rel">Recorded link</span><span class="s">guard.wasm · sha256 a91e…07c4</span></li>
+              <li class="k-script" data-link="gap" data-rel="Shared identifiers" data-why="Same execution context and frame. Correlated, not a recorded parent." data-id="S1:R10:0961 · context 4" data-val="HTMLCanvasElement.toDataURL()  220 × 30">
+                <span class="pip" style="border-radius:50%"></span><span class="t">canvas · toDataURL readback</span><span class="rel">Shared identifiers</span><span class="s">2D context · 220 × 30 · image retained</span></li>
+              <li class="k-gap" data-link="adjacent" data-rel="Trace gap" data-why="No recorded predecessor. The row stays, with its reason." data-id="none" data-val="Missing predecessor">
+                <span class="pip" style="background:transparent;border:2px solid var(--love)"></span><span class="t">Missing predecessor · no recorded link</span><span class="rel">Gap</span><span class="s">Trace gap</span></li>
+              <li class="k-dynamic" data-rel="Temporal adjacency" data-why="Close in time in the same process. Not a predecessor and not value flow." data-id="S1:R10:0934 · artifact 311" data-val="Function constructor  created by artifact 107">
+                <span class="pip"></span><span class="t">dynamic · generated script</span><span class="rel"><i>Time-adjacent only</i></span><span class="s">artifact 311 · created by app.4f1c.js</span></li>
+            </ol>
+            <dl class="lin-detail" id="lin-detail"></dl>
+            <div class="statusbar"><span><b>●</b> local only</span><span>3 recorded links · 1 correlated · 1 gap · 1 time-adjacent</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Scene 2: the idea, one word at a time -->
+<section class="scene" id="words" data-scene="words" aria-label="The idea">
+  <div class="pin"><p id="words-p">Nothing is injected into the page. The probes are compiled into the browser itself. Evidence moves one way, through bounded queues, to a store on your Mac. *The *browser *writes *the *recording. *The *app *only *reads *it.</p></div>
+</section>
+
+<section class="band" id="how">
+  <div class="wrap">
+    <div class="head rv"><p class="kick">How it works</p><h2 class="big">Six steps. One direction.</h2><p class="sub">Brave Browser Development records. Origin Trace reads. Nothing in between can reach back into the page.</p></div>
+    <div class="pipe" id="pipe">
+      <i class="fill"></i>
+      <div class="stage"><small>Renderer</small><h3>Native probe</h3><p>Off until a session turns it on. Allocation-free while inactive. Never blocks.</p></div>
+      <div class="stage"><small>Renderer</small><h3>Bounded transport</h3><p>Fixed memory. A full queue records a drop you can see.</p></div>
+      <div class="stage"><small>Browser process</small><h3>Bridge</h3><p>Carries session, frame, context and parent identifiers across.</p></div>
+      <div class="stage"><small>Loopback</small><h3>Event broker</h3><p>Validates, versions and correlates every record.</p></div>
+      <div class="stage"><small>This Mac</small><h3>Evidence store</h3><p>Append-only events and hashed artifacts on disk.</p></div>
+      <div class="stage"><small>This Mac</small><h3>Origin Trace</h3><p>Reads only. Never instruments a page.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Scene 3: five workspaces, switched by scroll -->
+<section class="scene" id="ws" data-scene="ws">
+  <div class="pin">
+    <div class="cap-stack" id="ws-caps">
+      <div class="on k-request"><p class="kick">Traffic</p><h2 class="big">Every request. With its body.</h2><p class="sub">Headers, cookies and up to 16 MiB of request and response, by tab and host.</p></div>
+      <div class="k-script"><p class="kick">Sources</p><h2 class="big">Obfuscated in. Readable out.</h2><p class="sub">Cleaned up locally and mapped range by range. The original bytes never change.</p></div>
+      <div class="k-wasm"><p class="kick">VM</p><h2 class="big">The machine inside the machine.</h2><p class="sub">Every dispatch the engine performed, beside the static analysis. Nested VMs too.</p></div>
+      <div class="k-doc"><p class="kick">Fingerprinting</p><h2 class="big">Watch the page look at you.</h2><p class="sub">Canvas, WebGL, audio and five more families, down to the image it read back.</p></div>
+      <div class="k-dynamic"><p class="kick">Flow</p><h2 class="big">One selection. Four views.</h2><p class="sub">Session graph, control flow, lineage and timeline, always in step.</p></div>
+    </div>
+    <div class="stagebox">
+      <div class="fit" data-w="1040" data-h="560">
+        <div class="win" style="width:1040px;height:560px" aria-label="Example of the Origin Trace workspaces">
+          <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span>Origin Trace <span class="state">Capturing</span><span class="tag">example data</span></div>
+          <div class="ws">
+            <div class="ws-side" id="ws-side">
+              <span class="lbl">EVIDENCE</span>
+              <span class="it on k-request">Traffic <kbd>⌘1</kbd></span>
+              <span class="it k-script">Sources <kbd>⌘2</kbd></span>
+              <span class="it k-wasm">VM <kbd>⌘3</kbd></span>
+              <span class="it k-doc">Fingerprinting <kbd>⌘4</kbd></span>
+              <span class="it k-dynamic">Flow <kbd>⌘5</kbd></span>
+            </div>
+            <div class="ws-main" id="ws-main">
+
+              <div class="panel on">
+                <div class="body"><div class="two">
+                  <div>
+                    <table class="m">
+                      <thead><tr><th>Name</th><th>Status</th><th>Type</th><th>Method</th><th>Time</th></tr></thead>
+                      <tbody>
+                        <tr><td><span class="kd k-doc"></span>shop.example.test/cart</td><td>200</td><td class="dim">Doc</td><td class="dim">GET</td><td>212 ms</td></tr>
+                        <tr><td><span class="kd k-script"></span>cdn.example.test/app.4f1c.js</td><td>200</td><td class="dim">JS</td><td class="dim">GET</td><td>41 ms</td></tr>
+                        <tr><td><span class="kd k-wasm"></span>cdn.example.test/guard.wasm</td><td>200</td><td class="dim">Wasm</td><td class="dim">GET</td><td>63 ms</td></tr>
+                        <tr class="sel"><td><span class="kd k-request"></span>shop.example.test/api/checkout/sign</td><td>200</td><td class="dim">Fetch</td><td class="mut">POST</td><td>84 ms</td></tr>
+                        <tr><td><span class="kd k-request"></span>telemetry.example.test/v2/collect</td><td>204</td><td class="dim">Fetch</td><td class="mut">POST</td><td>19 ms</td></tr>
+                        <tr><td><span class="kd k-request"></span>live.example.test/socket</td><td>101</td><td class="dim">Socket</td><td class="dim">GET</td><td>7 ms</td></tr>
+                        <tr><td><span class="kd k-quiet"></span>cdn.example.test/inter.woff2</td><td>200</td><td class="dim">Font</td><td class="dim">GET</td><td>12 ms</td></tr>
+                        <tr><td><span class="kd k-quiet"></span>cdn.example.test/hero.avif</td><td>200</td><td class="dim">Img</td><td class="dim">GET</td><td>38 ms</td></tr>
+                        <tr><td><span class="kd k-request"></span>shop.example.test/api/cart/items</td><td>200</td><td class="dim">Fetch</td><td class="dim">GET</td><td>56 ms</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div>
+                    <div class="tabs-m"><span>Headers</span><span class="on">Payload</span><span>Preview</span><span>Response</span><span>Initiator</span><span>Timing</span><span>Signals</span></div>
+<pre class="code"><span class="c">POST /api/checkout/sign · 412 bytes</span>
+<span class="c">sha256 5be0…91aa</span>
+{
+  <span class="f">"cart"</span>: <span class="s">"c_81f2"</span>,
+  <span class="f">"ts"</span>: 1764712800,
+  <mark><span class="f">"sig"</span>: <span class="s">"9f3c2a71…e1"</span></mark>,
+  <span class="f">"env"</span>: <span class="s">"eyJ3IjoxNDQwLCJoIjo5MDB9"</span>
+}</pre>
+                    <div style="padding:0 14px;display:flex;gap:8px"><span class="chip k-request">Trace origin</span><span class="chip k-wasm">Cross-references · 2 in · 1 out</span></div>
+                  </div>
+                </div></div>
+                <div class="statusbar"><span><b>●</b> capturing</span><span>9 of 9 requests</span><span>0 sequence gaps</span><span>0 drops</span></div>
+              </div>
+
+              <div class="panel">
+                <div class="body"><div class="two" style="grid-template-columns:1fr 1fr">
+                  <div>
+                    <div class="pane-h"><span>Original</span><small>app.4f1c.js · sha256 4f1c…d20b</small></div>
+<pre class="code"><span class="c">// retained bytes, never edited</span>
+var _0x3fa1=[<span class="s">'\x63\x61\x6e\x76\x61\x73'</span>,
+  <span class="s">'\x74\x6f\x44\x61\x74\x61\x55\x52\x4c'</span>];
+(function(_0x1a,_0x2b){
+  var _0x4c=function(_0x5d){
+    while(--_0x5d){
+      _0x1a[<span class="s">'push'</span>](_0x1a[<span class="s">'shift'</span>]());}};
+  _0x4c(++_0x2b);
+}(_0x3fa1,0x1a3));
+var _0x9e=document[<span class="s">'createElement'</span>]
+  (_0x3fa1[0x0]);
+var _0x7b=_0x9e[_0x3fa1[0x1]]();</pre>
+                  </div>
+                  <div>
+                    <div class="pane-h"><span>Static cleanup</span><small>derived · 14 mapped ranges</small></div>
+<pre class="code"><span class="c">// derived view, each range maps back</span>
+<span class="w">const</span> canvas =
+  document.<span class="f">createElement</span>(<span class="s">"canvas"</span>);
+<span class="w">const</span> data = canvas.<span class="f">toDataURL</span>();
+
+<span class="c">// string table recovered: 2 entries</span>
+<span class="c">// rotation helper removed: 1</span>
+<span class="c">// unresolved: 0</span>
+<span class="c">// nothing executed, nothing uploaded</span></pre>
+                  </div>
+                </div></div>
+                <div class="statusbar"><span>3 sources</span><span>1 generated at runtime</span><span>cleanup ran locally</span><span>{ } pretty print</span></div>
+              </div>
+
+              <div class="panel">
+                <div class="body">
+                  <div class="pane-h"><span>guard.wasm · func[212] · br_table · 38 selectors + default</span><small>VM score 82 · coverage partial</small></div>
+                  <div class="note">Physical module offsets and selectors are not recovered guest opcodes. A row is the dispatch the engine performed.</div>
+                  <table class="m">
+                    <thead><tr><th>Source offset</th><th>Selector</th><th>Operation / handler</th><th>Evidence</th><th>Samples</th></tr></thead>
+                    <tbody>
+                      <tr><td style="color:var(--foam)">0x1a40 + 5 bytes</td><td>0</td><td>push_const <span class="dim">(your name)</span></td><td><span class="chip k-script">observed</span></td><td>4,112</td></tr>
+                      <tr class="sel"><td style="color:var(--foam)">0x1a52 + 9 bytes</td><td>7</td><td>xor_rot <span class="dim">(your name)</span></td><td><span class="chip k-script">observed</span></td><td>2,048</td></tr>
+                      <tr><td style="color:var(--foam)">0x1a7c + 12 bytes</td><td>12</td><td>call_indirect · table 0 · slot 44</td><td><span class="chip k-script">observed</span></td><td>96</td></tr>
+                      <tr><td style="color:var(--foam)">0x1ab0 + 6 bytes</td><td>19</td><td class="dim">handler 19</td><td><span class="chip k-dynamic">inferred</span></td><td>31</td></tr>
+                      <tr><td style="color:var(--foam)">0x1acc + 4 bytes</td><td>23</td><td class="dim">handler 23</td><td><span class="chip k-quiet">unknown</span></td><td>0</td></tr>
+                      <tr><td style="color:var(--foam)">0x1ad8 + 7 bytes</td><td>default</td><td class="dim">trap arm</td><td><span class="chip k-quiet">unknown</span></td><td>0</td></tr>
+                    </tbody>
+                  </table>
+                  <div class="tabs-m" style="border-bottom:0;margin-top:14px;border-top:1px solid var(--a-overlay)"><span>Effects</span><span>Dispatch sites</span><span>Handler tables</span><span class="on">Native observations</span><span>Bytes</span><span>Reachability</span><span>Coverage</span><span>Unknowns</span><span>Host links</span></div>
+                </div>
+                <div class="statusbar"><span>11 program trees</span><span>1 nested VM candidate</span><span>opcode ledger: 4 of 38 named</span></div>
+              </div>
+
+              <div class="panel">
+                <div class="body"><div class="two">
+                  <div style="padding:10px 0" id="fams">
+                    <div class="fam k-wasm"><span>WebGL</span><span class="bar" style="width:100%"></span><span class="n">118</span><small>getParameter · getSupportedExtensions</small></div>
+                    <div class="fam k-doc"><span>Device and layout</span><span class="bar" style="width:54%"></span><span class="n">64</span><small>screen.width · devicePixelRatio</small></div>
+                    <div class="fam k-request"><span>Canvas</span><span class="bar" style="width:39%"></span><span class="n">46</span><small>fillText · toDataURL</small></div>
+                    <div class="fam k-dynamic"><span>Web Audio</span><span class="bar" style="width:19%"></span><span class="n">23</span><small>createOscillator · startRendering</small></div>
+                    <div class="fam k-script"><span>Storage</span><span class="bar" style="width:10%"></span><span class="n">12</span><small>estimate</small></div>
+                    <div class="fam k-gap"><span>Runtime</span><span class="bar" style="width:8%"></span><span class="n">9</span><small>Function constructor</small></div>
+                    <div class="fam k-quiet"><span>Permissions</span><span class="bar" style="width:3.4%"></span><span class="n">4</span><small>query</small></div>
+                    <div class="fam k-quiet"><span>WebRTC</span><span class="bar" style="width:2.5%"></span><span class="n">3</span><small>createDataChannel</small></div>
+                  </div>
+                  <div>
+                    <div class="pane-h"><span>Canvas render</span><small>readback S1:R10:0961</small></div>
+                    <div class="render">
+                      <canvas id="fpc" width="440" height="60" aria-label="Example canvas fingerprint image"></canvas>
+                      <ol><li>fillRect</li><li>fillText</li><li>fillText</li><li>toDataURL <span style="color:var(--a-faint)">→ 3.1 KiB retained</span></li></ol>
+                    </div>
+                  </div>
+                </div></div>
+                <div class="statusbar"><span>8 families</span><span>279 operations</span><span>request link: sign · 3 families</span></div>
+              </div>
+
+              <div class="panel">
+                <div class="body"><div class="quad">
+                  <div class="k-dynamic"><div class="pane-h"><span>Graph</span><small>session flow</small></div>
+                    <svg viewBox="0 0 300 170" role="img" aria-label="Flow graph across two realms">
+                      <rect width="300" height="96" fill="#2a273f"/><rect y="96" width="300" height="74" fill="#2e2b45"/>
+                      <text x="8" y="14" font-size="8" fill="#908caa" font-family="monospace">shop.example.test · main frame</text>
+                      <text x="8" y="110" font-size="8" fill="#908caa" font-family="monospace">cdn.example.test · worker</text>
+                      <g stroke="#908caa" stroke-width="1.2" fill="none"><path d="M70 40 V58"/><path d="M70 78 C70 100 150 100 150 122"/><path d="M150 40 C150 50 110 50 96 60" stroke-dasharray="4 3"/><path d="M190 132 H222"/></g>
+                      <g font-size="8" font-family="monospace" fill="#191724">
+                        <rect x="30" y="24" width="80" height="16" rx="3" fill="#4fa0c1"/><text x="38" y="35">/cart</text>
+                        <rect x="124" y="24" width="64" height="16" rx="3" fill="#f6c177"/><text x="130" y="35">generated</text>
+                        <rect x="30" y="58" width="80" height="20" rx="3" fill="#9ccfd8"/><text x="36" y="71">app.4f1c.js</text>
+                        <rect x="110" y="122" width="80" height="20" rx="3" fill="#c4a7e7" stroke="#e0def4" stroke-width="2"/><text x="118" y="135">func[212]</text>
+                        <rect x="222" y="122" width="62" height="20" rx="3" fill="#ea9a97"/><text x="228" y="135">POST sign</text>
+                      </g>
+                    </svg></div>
+                  <div class="k-wasm"><div class="pane-h"><span>CFG</span><small>func[212] · 6 blocks</small></div>
+                    <svg viewBox="0 0 300 170" role="img" aria-label="Control flow graph with a dispatch block">
+                      <g stroke="#908caa" stroke-width="1.2" fill="none"><path d="M150 30 V46"/><path d="M150 66 C150 80 50 80 50 96"/><path d="M150 66 V96"/><path d="M150 66 C150 80 250 80 250 96"/><path d="M50 116 C50 140 150 132 150 144"/><path d="M150 116 V144"/><path d="M250 116 C250 140 150 132 150 144"/><path d="M190 153 C296 153 296 56 200 56" stroke="#c4a7e7"/></g>
+                      <g font-size="8" font-family="monospace" fill="#e0def4">
+                        <rect x="110" y="12" width="80" height="18" rx="3" fill="#393552"/><text x="120" y="24">0x1a20 entry</text>
+                        <rect x="100" y="46" width="100" height="20" rx="3" fill="#393552" stroke="#c4a7e7" stroke-width="1.5"/><text x="112" y="59">0x1a38 br_table</text>
+                        <rect x="14" y="96" width="72" height="20" rx="3" fill="#393552"/><text x="22" y="109">0x1a40</text>
+                        <rect x="114" y="96" width="72" height="20" rx="3" fill="#393552" stroke="#e0def4" stroke-width="2"/><text x="122" y="109">0x1a52</text>
+                        <rect x="214" y="96" width="72" height="20" rx="3" fill="#393552"/><text x="222" y="109">0x1a7c</text>
+                        <rect x="110" y="144" width="80" height="18" rx="3" fill="#393552"/><text x="120" y="156">0x1ae0 loop</text>
+                      </g>
+                    </svg></div>
+                  <div class="k-request"><div class="pane-h"><span>Lineage</span><small>POST sign</small></div>
+                    <svg viewBox="0 0 300 170" role="img" aria-label="Lineage with solid, dashed and dotted links and a gap">
+                      <g stroke-width="2" fill="none" stroke="#e0def4"><path d="M24 30 V52"/><path d="M24 64 V86" stroke-dasharray="5 4"/><path d="M24 122 V146" stroke-dasharray="1 4"/></g>
+                      <g font-size="9" font-family="monospace" fill="#e0def4">
+                        <rect x="18" y="18" width="12" height="12" rx="3" fill="#ea9a97"/><text x="42" y="28">network · request_started</text>
+                        <rect x="18" y="52" width="12" height="12" rx="3" fill="#9ccfd8"/><text x="42" y="62">script · fetch call site</text>
+                        <rect x="18" y="86" width="12" height="12" rx="3" fill="#c4a7e7"/><text x="42" y="96">wasm · func[212]</text>
+                        <text x="21" y="116" fill="#eb6f92">!</text><text x="42" y="116" fill="#eb6f92">gap · no recorded link</text>
+                        <rect x="18" y="146" width="12" height="12" rx="3" fill="#f6c177"/><text x="42" y="156">dynamic · time-adjacent</text>
+                      </g>
+                    </svg></div>
+                  <div class="k-doc"><div class="pane-h"><span>Timeline</span><small>tracked calls · window.sign</small></div>
+                    <svg viewBox="0 0 300 170" role="img" aria-label="Timeline of tracked calls">
+                      <path d="M16 126 H284" stroke="#44415a" stroke-width="1.5"/>
+                      <g fill="#4fa0c1"><rect x="30" y="82" width="5" height="44"/><rect x="58" y="98" width="5" height="28"/><rect x="66" y="66" width="5" height="60"/><rect x="118" y="90" width="5" height="36"/><rect x="170" y="50" width="5" height="76" fill="#e0def4"/><rect x="178" y="94" width="5" height="32"/><rect x="232" y="78" width="5" height="48"/><rect x="262" y="102" width="5" height="24"/></g>
+                      <g font-size="8" font-family="monospace" fill="#908caa"><text x="16" y="142">0 ms</text><text x="140" y="142">400 ms</text><text x="252" y="142">800 ms</text><text x="118" y="38" fill="#e0def4">call 5 · selectors 7, 12</text></g>
+                    </svg></div>
+                </div></div>
+                <div class="statusbar"><span>one selection, four panes</span><span>observed evidence only</span><span>solid observed · dashed shared · dotted adjacent</span></div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="segs"><div id="segs" role="group" aria-label="Jump to a workspace">
+      <button type="button" aria-pressed="true">Traffic</button><button type="button" aria-pressed="false">Sources</button><button type="button" aria-pressed="false">VM</button><button type="button" aria-pressed="false">Fingerprinting</button><button type="button" aria-pressed="false">Flow</button>
+    </div></div>
+  </div>
+</section>
+
+<!-- Scene: the graphs, drawn by scroll -->
+<section class="scene" id="graphs" data-scene="graphs">
+  <div class="pin">
+    <div class="cap-stack" id="g-caps">
+      <div class="on k-dynamic"><p class="kick">Flow graph</p><h2 class="big">Every stack. One graph.</h2><p class="sub">Request, navigation, async and cookie-write stacks, folded so each function is drawn once.</p></div>
+      <div class="k-request"><p class="kick">Request journey</p><h2 class="big">Pick a request. Its stack lights up.</h2><p class="sub">Everything off the path dims, and keeps its place.</p></div>
+      <div class="k-gap"><p class="kick">Crossings</p><h2 class="big">See every boundary it crossed.</h2><p class="sub">JavaScript into Wasm, into eval, across frames. Written on the row and drawn in its own colour.</p></div>
+      <div class="k-wasm"><p class="kick">Basic-block graph</p><h2 class="big">Open the function.</h2><p class="sub">One Wasm function as its blocks. Taken is solid, false is dashed, table arms are dotted with their case numbers.</p></div>
+      <div class="k-script"><p class="kick">Trace value</p><h2 class="big">Ask where a value came from.</h2><p class="sub">Every source and every sink, through joins, memory and calls. No depth cap.</p></div>
+    </div>
+    <div class="stagebox">
+      <div class="fit" data-w="1040" data-h="596">
+        <div class="win" style="width:1040px;height:596px" aria-label="Example of the Flow graph, a basic-block graph and a value trace in Origin Trace">
+          <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span>Origin Trace <span class="state" id="g-state">Flow · Graph</span><span class="tag">example data</span></div>
+          <div class="gstage">
+            <div class="gl glA on" id="glA">
+              <div class="cam" id="cam">
+                <div class="band-r" style="top:0;height:372px;background:rgba(42,39,63,.55)"><span>shop.example.test · main world · frame 1 · pid 4120</span></div>
+                <div class="band-r" style="top:372px;height:160px;background:rgba(57,53,82,.45)"><span style="right:auto;left:14px">guard.example.test · main world · frame 3 · pid 4133</span></div>
+                <svg viewBox="0 0 1040 532" id="svgA" aria-hidden="true"></svg>
+              </div>
+              <div class="mini" id="mini" aria-hidden="true"><s></s></div>
+            </div>
+            <div class="gl glB" id="glB">
+              <div class="gh">func 212 · sign · 7 blocks · 41 instructions · declared</div>
+              <svg viewBox="0 0 1040 532" id="svgB" aria-hidden="true"></svg>
+            </div>
+            <div class="gl glC" id="glC">
+              <div class="gh">Trace value · both directions · decisions on · calls entered</div>
+              <div class="vh" style="left:30px">Comes from · 4 sources</div>
+              <div class="vh" style="left:720px">Goes to · 3 sinks</div>
+              <svg viewBox="0 0 1040 532" id="svgC" aria-hidden="true"></svg>
+            </div>
+          </div>
+          <div class="statusbar"><span id="g-status"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Scene 4: quiet mode -->
+<section class="scene" id="quiet" data-scene="quiet">
+  <div class="pin">
+    <div class="inner">
+      <p class="kick" style="--k:var(--foam)">Quiet mode. On by default.</p>
+      <ul class="strike" id="strike">
+        <li>DevTools endpoint</li>
+        <li>CDP connection to the page</li>
+        <li>Wrappers around page APIs</li>
+        <li>debugger; traps</li>
+        <li class="keep">Probes compiled into the browser.</li>
+      </ul>
+      <p class="fine" id="fine">Quiet mode removes debugger signals. It is not fingerprint spoofing, and a page can still tell that capture is on.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <div class="head rv"><p class="kick" style="--k:var(--love)">Evidence, not guesses</p><h2 class="big">It shows you what it doesn't know.</h2><p class="sub">Every link says how it is known. A missing link stays on screen as a missing link.</p></div>
+    <div class="tiles">
+      <div class="tile cert rv"><i></i><h3>Observed</h3><p>A recorded parent event. The engine saw one thing cause the next.</p></div>
+      <div class="tile cert dash rv" style="--d:.08s"><i></i><h3>Shared identifiers</h3><p>Same context, frame or request identity. Correlated, and labelled that way.</p></div>
+      <div class="tile cert dot rv"><i></i><h3>Time-adjacent</h3><p>Close in time only. Never counted as a predecessor or as value flow.</p></div>
+      <div class="tile cert cut rv" style="--d:.08s"><i></i><h3 style="color:var(--love)">Gap</h3><p>No recorded link. The row stays with its reason. No caller is inferred.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="more" style="padding-top:0">
+  <div class="wrap">
+    <div class="head rv"><p class="kick">And that's not all</p><h2 class="big">Built for the hard parts.</h2></div>
+    <div class="tiles">
+      <div class="tile w3 rv"><span class="num g">16 MiB</span><h3>The whole body.</h3><p>Of request and of response, kept for every request, with headers and cookie lists. All of it stays on this Mac.</p></div>
+      <div class="tile w3 rv" style="--d:.08s"><span class="num" style="color:var(--pine)">8</span><h3>Fingerprint families.</h3><div class="chips foot"><span>Canvas</span><span>WebGL</span><span>Web Audio</span><span>Device and layout</span><span>Permissions</span><span>Storage</span><span>WebRTC</span><span>Runtime</span></div></div>
+      <div class="tile rv"><h3 style="color:var(--iris)">No depth cap.</h3><p>Trace one Wasm value backward and forward through joins, memory cells, decisions and calls. Complete, and paged.</p></div>
+      <div class="tile rv" style="--d:.08s"><h3 style="color:var(--iris)">Run it offline.</h3><p>One captured Wasm function in a local interpreter, imports stubbed, under fuel, memory and deadline limits.</p></div>
+      <div class="tile rv" style="--d:.16s"><h3 style="color:var(--iris)">Diff two builds.</h3><p>Match functions between captured modules even after renumbering: changed, added, removed, ambiguous.</p></div>
+      <div class="tile rv"><span class="num"><kbd>⌘K</kbd></span><p>Search requests, sources and VM findings from anywhere.</p></div>
+      <div class="tile rv" style="--d:.08s"><span class="num"><kbd>X</kbd></span><p>Cross-references. What points at the selection, and what it points at. Recorded links only.</p></div>
+      <div class="tile rv" style="--d:.16s"><h3 style="color:var(--gold)">Names that stick.</h3><p>Your names for requests, sources, handlers and Wasm functions, keyed by hash and kept on disk.</p></div>
+      <div class="tile w3 rv"><h3 style="color:var(--foam)">Know the library.</h3><p>Toolchain and runtime conclusions with their evidence offsets, plus crypto and encoding constant matches, for every captured module.</p></div>
+      <div class="tile w3 rv" style="--d:.08s"><h3 style="color:var(--foam)">Decode anything.</h3><p>Byte-safe decoder chains for Base64, hex, URL, compression and JSON. JWT inspection. Float32 buffers compared bit for bit.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="agents" style="padding-top:0">
+  <div class="wrap">
+    <div class="tile w6 rv" style="padding:clamp(28px,5vw,64px)">
+      <div class="agents">
+        <div>
+          <p class="kick">Agents</p>
+          <h2 class="big" style="font-size:clamp(2rem,4.6vw,3.6rem);margin-top:10px">A model beside the evidence. On your terms.</h2>
+          <p class="sub" style="margin-top:18px;font-size:1.08rem">Claude, ChatGPT or Grok, docked next to the capture. Off by default, and turned on for one session after you read exactly what leaves this Mac.</p>
+          <ol class="levels">
+            <li style="--lv:var(--foam)"><b>Read only</b><span>Structural reads. No captured content leaves. The default.</span></li>
+            <li style="--lv:var(--foam)"><b>Ask for actions</b><span>Each action waits for Allow once.</span></li>
+            <li style="--lv:var(--gold)"><b>Auto-approve actions</b><span>No prompts. Every call is in the transcript.</span></li>
+            <li style="--lv:var(--love)"><b>Full access</b><span>Also source, Wasm bytes, bodies, offline runs and its own sessions.</span></li>
+          </ol>
+          <p style="margin-top:20px;color:var(--muted);font-size:.95rem">Prefer your own tools? <code>reb-api mcp</code> gives Claude Code or Codex the same loopback API, at the same four levels.</p>
+        </div>
+        <div class="win dock" aria-label="Example of the Agent dock">
+          <div class="win-bar">Agent <span class="chip k-wasm" style="font-weight:400">Claude · API key</span><span class="chip k-script" style="font-weight:400">Ask</span><span class="tag">example</span></div>
+          <div class="msg"><div class="who">You</div>Where does the <code>sig</code> field in the selected request come from?</div>
+          <div class="tool">get_origin_trace <em>6 rows · 1.2 kB</em></div>
+          <div class="tool">get_wasm_value_flow <em>41 nodes · 3.8 kB</em></div>
+          <div class="msg"><div class="who">Agent</div>The request was started by <cite>app.4f1c.js:1:48211</cite>, which calls the export <cite>sign → func[212]</cite>. There is one gap before the canvas readback, so they share a context but I cannot say the image feeds the signature. Tracking <code>window.sign</code> in the next capture would close that.</div>
+          <div class="ask"><span><b>Track calls to window.sign</b> in the next capture?</span><div><span class="fake">Deny</span><span class="fake go">Allow once</span></div></div>
+          <div class="statusbar"><span>2 tool calls</span><span>content omitted below Full access</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="everything" style="padding-top:0">
+  <div class="wrap">
+    <div class="head rv"><p class="kick">Everything</p><h2 class="big">The whole list.</h2></div>
+    <div class="filters" id="filters" role="group" aria-label="Filter capabilities by area"></div>
+    <div class="ledger" id="ledger"></div>
+    <p class="count" id="count" aria-live="polite"></p>
+  </div>
+</section>
+
+<section class="band" id="install" style="padding-top:0">
+  <div class="wrap">
+    <div class="head rv"><p class="kick">Install</p><h2 class="big">Two apps. Side by side.</h2><p class="sub">Apple silicon, macOS 13 or later. About 1 GiB together.</p></div>
+    <div class="install">
+      <div class="tile rv" style="grid-column:auto">
+        <ol class="steps">
+          <li><div><h3>Download both</h3><p>Origin Trace and Brave Browser Development, from the latest release.</p></div></li>
+          <li><div><h3>Check the hashes</h3><p>Verify both ZIPs against <code>SHA256SUMS</code>.</p></div></li>
+          <li><div><h3>Open Origin Trace</h3><p>It starts capture and opens the Brave window.</p></div></li>
+          <li><div><h3>Read SAFETY.md first</h3><p>Capture only what you are authorized to analyze.</p></div></li>
+        </ol>
+      </div>
+      <div class="tile rv" style="grid-column:auto;--d:.08s">
+        <h3 style="font-size:1.2rem">Good to know</h3>
+        <ul class="limits">
+          <li>Live stepping and request replay are outside this build.</li>
+          <li>Captures can contain credentials, and the raw store is not masked. A redacted Traffic export is a separate copy.</li>
+          <li>Both apps are ad-hoc signed and not notarized. Brave Browser Development is a workstation build, not a Brave Software release.</li>
+        </ul>
+        <h3 style="font-size:1.2rem;margin-top:14px">From source</h3>
+<pre class="code">REB_BRAVE_BINARY="/path/to/Brave Browser Development" \
+make live</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="end">
+  <img src="assets/origin-trace-icon.png" alt="" width="96" height="96" class="rv" style="border-radius:22px">
+  <h2 class="big rv" style="font-size:clamp(2.6rem,8vw,6.4rem)">Find the <span class="g">past.</span></h2>
+  <div class="cta rv"><a class="pill lg" href="https://github.com/sunghoojung/reverse-engineering-browser/releases/latest">Download</a><a class="more" href="https://github.com/sunghoojung/reverse-engineering-browser/blob/main/docs/README.md">Read the docs</a></div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Reverse Engineering Browser v0.6.0 · Chromium 157 · for authorized reverse engineering. All data shown is illustrative.</span>
+    <nav aria-label="Footer">
+      <a href="https://github.com/sunghoojung/reverse-engineering-browser">GitHub</a>
+      <a href="https://github.com/sunghoojung/reverse-engineering-browser/releases">Releases</a>
+      <a href="https://github.com/sunghoojung/reverse-engineering-browser/blob/main/SAFETY.md">Safety</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
+  var clamp = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; };
+  var ease = function (t) { return 1 - Math.pow(1 - t, 3); };
+
+  /* Windows are drawn at a fixed design size and scaled to the room they have. */
+  function fit() {
+    $$('.fit').forEach(function (f) {
+      var box = f.closest('.stagebox'), cs = getComputedStyle(box);
+      var w = +f.dataset.w, h = +f.dataset.h;
+      var aw = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      var ah = box.clientHeight - parseFloat(cs.paddingBottom);
+      var s = Math.max(0.2, Math.min(1.12, aw / w, ah / h));
+      f.style.width = w * s + 'px'; f.style.height = h * s + 'px';
+      f.firstElementChild.style.transform = 'scale(' + s + ')';
+    });
+  }
+
+  /* Scene 1 */
+  var trace = $('#trace'), rows = $$('#lin li'), tcaps = $$('#trace .cap-stack > div'), detail = $('#lin-detail'), lastStep = -1;
+  function drow(k, v) { var a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; detail.append(a, b); }
+  function sceneTrace(p) {
+    var INTRO = 0.13;
+    trace.style.setProperty('--e', ease(clamp(p / INTRO)).toFixed(4));
+    var step = p < INTRO ? 0 : Math.min(6, 1 + Math.floor((p - INTRO) / (1 - INTRO) * 6));
+    if (step === lastStep) return; lastStep = step;
+    trace.dataset.step = step;
+    tcaps.forEach(function (c, i) { c.classList.toggle('on', i === step); });
+    rows.forEach(function (r, i) { r.classList.toggle('on', i === step - 1); r.classList.toggle('seen', i < step - 1); });
+    var d = rows[Math.max(0, step - 1)].dataset; detail.textContent = '';
+    drow('Relationship', d.rel); drow('Link type', d.why); drow('Evidence', d.id); drow('Captured', d.val);
+  }
+
+  /* Scene 2 */
+  var wp = $('#words-p'), words = wp.textContent.split(/\s+/); wp.textContent = '';
+  var spans = words.map(function (w) {
+    var s = document.createElement('span'); if (w[0] === '*') { s.className = 'hi'; w = w.slice(1); }
+    s.textContent = w; wp.append(s, ' '); return s;
+  });
+  function sceneWords(p) { var n = Math.floor(clamp((p - 0.04) / 0.82) * (spans.length + 1)); spans.forEach(function (s, i) { s.classList.toggle('lit', i < n); }); }
+
+  /* Scene 3 */
+  var ws = $('#ws'), panels = $$('#ws-main .panel'), wcaps = $$('#ws-caps > div'), side = $$('#ws-side .it'), segs = $$('#segs button'), lastWs = -1;
+  function sceneWs(p) {
+    var i = Math.min(4, Math.floor(p * 5)); if (i === lastWs) return; lastWs = i;
+    panels.forEach(function (x, n) { x.classList.toggle('on', n === i); });
+    wcaps.forEach(function (x, n) { x.classList.toggle('on', n === i); });
+    side.forEach(function (x, n) { x.classList.toggle('on', n === i); });
+    segs.forEach(function (x, n) { x.setAttribute('aria-pressed', n === i ? 'true' : 'false'); });
+  }
+  segs.forEach(function (b, i) {
+    b.addEventListener('click', function () {
+      var total = ws.offsetHeight - innerHeight;
+      scrollTo({ top: ws.getBoundingClientRect().top + scrollY + total * (i + 0.5) / 5, behavior: 'smooth' });
+    });
+  });
+
+  /* Scene 4 */
+  var strikes = $$('#strike li'), fine = $('#fine');
+  function sceneQuiet(p) {
+    var n = Math.floor(clamp((p - 0.08) / 0.7) * 5.999);
+    strikes.forEach(function (li, i) { if (i < 4) li.classList.toggle('x', i < n); else li.classList.toggle('lit', n >= 4); });
+    fine.classList.toggle('lit', n >= 5);
+  }
+
+  /* Pipeline: progress through the viewport, not pinned. */
+  var pipe = $('#pipe'), stages = $$('.stage', pipe);
+  function viewPipe() {
+    var r = pipe.getBoundingClientRect(), q = clamp((innerHeight * 0.82 - r.top) / (innerHeight * 0.5 + r.height * 0.5));
+    pipe.style.setProperty('--q', q.toFixed(3));
+    stages.forEach(function (s, i) { s.classList.toggle('lit', q >= i / 5 - 0.001 && q > 0.01); });
+  }
+
+  /* Scene: graphs. Cards and routes are built from data, then driven by scroll. */
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function route(pts, r) {
+    var d = 'M' + pts[0][0] + ' ' + pts[0][1];
+    for (var i = 1; i < pts.length - 1; i++) {
+      var a = pts[i - 1], p = pts[i], b = pts[i + 1];
+      var l1 = Math.hypot(p[0] - a[0], p[1] - a[1]), l2 = Math.hypot(b[0] - p[0], b[1] - p[1]), rr = Math.min(r, l1 / 2, l2 / 2);
+      d += ' L' + (p[0] - (p[0] - a[0]) / l1 * rr) + ' ' + (p[1] - (p[1] - a[1]) / l1 * rr) + ' Q' + p[0] + ' ' + p[1] + ' ' + (p[0] + (b[0] - p[0]) / l2 * rr) + ' ' + (p[1] + (b[1] - p[1]) / l2 * rr);
+    }
+    var z = pts[pts.length - 1]; return d + ' L' + z[0] + ' ' + z[1];
+  }
+  function edge(svg, cls, pts, opt) {
+    opt = opt || {};
+    var p = document.createElementNS(NS, 'path'); p.setAttribute('class', cls); p.setAttribute('d', opt.raw || route(pts, 8));
+    if (opt.unit) p.setAttribute('pathLength', '1'); if (opt.dash) p.setAttribute('stroke-dasharray', opt.dash);
+    svg.appendChild(p);
+    var z = pts[pts.length - 1], y = pts[pts.length - 2], a = document.createElementNS(NS, 'polygon'), h = z[0] !== y[0];
+    a.setAttribute('class', cls);
+    a.setAttribute('points', h ? (z[0] - 7) + ',' + (z[1] - 4) + ' ' + (z[0] - 7) + ',' + (z[1] + 4) + ' ' + z[0] + ',' + z[1] : (z[0] - 4) + ',' + (z[1] - 7) + ' ' + (z[0] + 4) + ',' + (z[1] - 7) + ' ' + z[0] + ',' + z[1]);
+    svg.appendChild(a);
+  }
+  var cam = $('#cam'), mini = $('#mini');
+  [ { x: 25, y: 34, k: 'script', pill: 'JS', n: 'onSubmit', c: 3, loc: 'app.4f1c.js:1:1820', lit: 1, rows: [['1:1904', 'call', 'call', 'buildPayload', '', 3, 'mark'], ['1:1960', 'await', 'await', 'collect', 'via microtask', 3]] },
+    { x: 25, y: 150, k: 'script', pill: 'JS', n: 'buildPayload', c: 3, loc: 'app.4f1c.js:1:48102', lit: 1, pick: 1, rows: [['1:48150', 'cross', 'call', 'sign', 'JS → Wasm', 3, 'mark x'], ['1:48211', 'req', 'request', 'POST /api/checkout/sign', '', 3, 'mark']] },
+    { x: 420, y: 150, k: 'script', pill: 'JS', n: 'collect', c: 3, loc: 'app.4f1c.js:1:9001', rows: [['1:9034', 'cross', 'call', '(anonymous)', 'into eval', 1, 'x'], ['1:9120', 'cross', 'postMessage', 'onmessage', '→ guard.example.test', 3, 'x']] },
+    { x: 25, y: 268, k: 'wasm', pill: 'WASM', n: 'sign', c: 3, loc: 'func 212 · guard.wasm', lit: 1, rows: [['+0x1a38', 'call', 'call', 'func 87', '', 3], ['+0x1a7c', 'cross', 'call', 'env.now', 'Wasm → JS', 3, 'x']] },
+    { x: 420, y: 268, k: 'dynamic', pill: 'EVAL', n: '(anonymous)', c: 1, loc: 'VM311', rows: [['1:44', 'call', 'call', 'Function', '', 1]] },
+    { x: 420, y: 410, k: 'script', pill: 'JS', n: 'onmessage', c: 3, loc: 'guard.js:1:220', rows: [['1:301', 'call', 'call', 'toDataURL', '', 3], ['1:340', 'cross', 'postMessage', 'window.parent', '→ shop.example.test', 3, 'x']] }
+  ].forEach(function (c) {
+    var d = el('div', 'fc k-' + c.k + (c.lit ? ' lit' : '') + (c.pick ? ' pick' : '')); d.style.left = c.x + 'px'; d.style.top = c.y + 'px';
+    var h = el('div', 'fh'); h.append(el('b', '', c.n), el('i', '', c.c), el('span', '', c.pill)); d.append(h, el('div', 'fl', c.loc));
+    c.rows.forEach(function (r) { var row = el('div', 'fr ' + (r[6] || '')); row.append(el('span', '', r[0]), el('em', 'm-' + r[1], r[2]), el('span', '', r[3]), el('small', '', r[4]), el('u', '', r[5])); d.appendChild(row); });
+    cam.appendChild(d);
+    var m = el('b', 'k-' + c.k); m.style.cssText = 'left:' + c.x * 0.09 + 'px;top:' + c.y * 0.09 + 'px;width:22px;height:7px'; mini.insertBefore(m, mini.firstChild);
+  });
+  var svgA = $('#svgA');
+  edge(svgA, 'e-call lit', [[175, 114], [175, 150]], { unit: 1 });
+  edge(svgA, 'e-await', [[265, 114], [265, 132], [570, 132], [570, 150]], { unit: 1 });
+  edge(svgA, 'e-cross lit', [[175, 232], [175, 268]], { unit: 1 });
+  edge(svgA, 'e-cross', [[520, 232], [520, 268]], { unit: 1 });
+  edge(svgA, 'e-cross', [[660, 232], [660, 250], [760, 250], [760, 392], [570, 392], [570, 410]], { unit: 1 });
+
+  var glB = $('#glB'), svgB = $('#svgB');
+  [ [407, 34, 'loc_1a20', 5, [['1a20', 'local.get 0'], ['1a22', 'i32.load8_u offset=4'], ['1a25', 'local.set 3']]],
+    [407, 140, 'loc_1a38', 3, [['1a38', 'local.get 3'], ['1a3a', 'br_table 0 1 2 3']]],
+    [40, 262, 'loc_1a40', 6, [['1a40', 'i32.const 0x9e3779b9'], ['1a45', 'i32.xor']]],
+    [285, 262, 'loc_1a52', 9, [['1a52', 'i32.rotl'], ['1a53', 'i32.add']], 'sel'],
+    [530, 262, 'loc_1a7c', 12, [['1a7c', 'call_indirect 0'], ['1a7f', 'local.set 5']]],
+    [775, 262, 'loc_1ab0', 4, [['1ab0', 'i32.const -1'], ['1ab2', 'local.set 5']]],
+    [407, 384, 'loc_1ae0', 4, [['1ae0', 'local.get 5'], ['1ae2', 'br_if 0']]]
+  ].forEach(function (b) {
+    var d = el('div', 'bb ' + (b[5] || '')); d.style.left = b[0] + 'px'; d.style.top = b[1] + 'px';
+    var h = el('div', 'fh'); h.append(el('span', '', b[2]), el('i', '', b[3])); d.appendChild(h);
+    b[4].forEach(function (r) { var row = el('div', 'r'); row.append(el('span', '', r[0]), el('span', '', r[1])); d.appendChild(row); });
+    glB.appendChild(d);
+  });
+  var stub = el('div', 'bb stub', 'loc_1af0 · return'); stub.style.left = '422px'; stub.style.top = '484px'; glB.appendChild(stub);
+  edge(svgB, 'e-flow', [[507, 113], [507, 140]]);
+  [[140, -45, '0'], [385, -15, '1'], [630, 15, '2'], [875, 45, 'default']].forEach(function (a, i) {
+    edge(svgB, 'e-flow', [[507 + a[1], 198], [507 + a[1], 222 + Math.abs(a[1]) / 5], [a[0], 222 + Math.abs(a[1]) / 5], [a[0], 262]], { dash: '1.5 5' });
+    var t = document.createElementNS(NS, 'text'); t.setAttribute('x', a[0] + 8); t.setAttribute('y', 254); t.textContent = a[2]; svgB.appendChild(t);
+    edge(svgB, 'e-flow', [[a[0], 320], [a[0], 344 + Math.abs(a[1]) / 5], [462 + i * 30, 344 + Math.abs(a[1]) / 5], [462 + i * 30, 384]]);
+  });
+  edge(svgB, 'e-back', [[577, 442], [577, 462], [1010, 462], [1010, 124], [577, 124], [577, 140]]);
+  edge(svgB, 'e-flow', [[487, 442], [487, 484]], { dash: '6 5' });
+
+  var glC = $('#glC'), svgC = $('#svgC');
+  function vn(x, y, w, a, b, cls) { var d = el('div', 'vn ' + (cls || '')); d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.width = w + 'px'; if (cls) d.appendChild(el('b', '', 'SEED')); d.append(a, el('small', '', b)); glC.appendChild(d); }
+  [['+0x1a22  i32.load8_u', 'possible value through memory · local 0 + 4', 'mem'], ['+0x1a40  i32.const 0x9e3779b9', 'constant', ''], ['param 1 of func 212', 'parameter · 2 direct call sites', ''], ['+0x1a3a  br_table', 'decision, not the value', 'dec']].forEach(function (r, i) {
+    var y = 78 + i * 78; vn(30, y, 310, r[0], r[1]);
+    edge(svgC, 'e-call ' + r[2], [[340, y + 25], [405, 230]], { raw: 'M340 ' + (y + 25) + ' C385 ' + (y + 25) + ' 360 230 398 230' });
+  });
+  vn(405, 195, 230, '+0x1a52  i32.rotl', 'operand 0 · func 212', 'seed');
+  [['+0x1a7c  call_indirect table 0', 'argument 1 · call entered'], ['+0x1ac4  i32.store offset=16', 'memory cell'], ['return of func 212', 'export sign · back to JavaScript']].forEach(function (r, i) {
+    var y = 112 + i * 84; vn(720, y, 290, r[0], r[1]);
+    edge(svgC, 'e-req', [[635, 230], [720, y + 25]], { raw: 'M635 230 C690 230 665 ' + (y + 25) + ' 713 ' + (y + 25) });
+  });
+
+  var graphs = $('#graphs'), gcaps = $$('#g-caps > div'), glA = $('#glA'), gstate = $('#g-state'), gstatus = $('#g-status'), lastG = -1;
+  var GS = [['Flow · Graph', 'Observed evidence only · folded · 6 cards · 2 realms · 5 crossings'], ['Flow · Graph', 'POST /api/checkout/sign · made by buildPayload · 1 distinct stack · 3 cards'], ['Flow · Graph', 'Crossings: 2 JS and Wasm · 1 eval · 2 frame'], ['Sources · Graph · func 212', 'Declared reachability is not observed execution'], ['Sources · Trace value', 'Slice complete · 41 nodes · 7 ends · nothing left unfollowed']];
+  function sceneGraphs(p) {
+    var f = p * 5, step = Math.min(4, Math.floor(f));
+    glA.style.setProperty('--draw', step === 0 ? (1 - clamp((f - 0.12) / 0.6)).toFixed(3) : 0);
+    if (step === lastG) return; lastG = step;
+    gcaps.forEach(function (c, i) { c.classList.toggle('on', i === step); });
+    glA.classList.toggle('on', step < 3); glA.classList.toggle('sel', step === 1 || step === 2); glA.classList.toggle('zoom', step === 2);
+    glB.classList.toggle('on', step === 3); glC.classList.toggle('on', step === 4);
+    gstate.textContent = GS[step][0]; gstatus.textContent = GS[step][1];
+  }
+
+  var handlers = { trace: sceneTrace, words: sceneWords, ws: sceneWs, quiet: sceneQuiet, graphs: sceneGraphs }, scenes = $$('[data-scene]'), queued = false;
+  function frame() {
+    queued = false;
+    scenes.forEach(function (el) {
+      var r = el.getBoundingClientRect(), total = r.height - innerHeight;
+      handlers[el.dataset.scene](clamp(-r.top / total));
+    });
+    viewPipe();
+  }
+  function queue() { if (!queued) { queued = true; requestAnimationFrame(frame); } }
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', function () { fit(); queue(); });
+  fit(); frame();
+
+  /* Reveal on enter. */
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
+    $$('.rv').forEach(function (e) { io.observe(e); });
+  } else $$('.rv').forEach(function (e) { e.classList.add('in'); });
+
+  /* Fingerprint canvas: the classic pangram readback. */
+  var f = $('#fpc').getContext('2d');
+  f.fillStyle = '#fff'; f.fillRect(0, 0, 440, 60);
+  f.fillStyle = '#f60'; f.fillRect(250, 6, 124, 40);
+  f.font = '22px Arial, sans-serif';
+  f.fillStyle = '#069'; f.fillText('Cwm fjordbank glyphs vext quiz, \u{1F603}', 8, 30);
+  f.fillStyle = 'rgba(102,204,0,0.7)'; f.fillText('Cwm fjordbank glyphs vext quiz, \u{1F603}', 12, 34);
+
+  /* The whole list. */
+  var L = [
+    ['Capture', 'request', 'Native probes', 'Compiled into the browser. No JavaScript wrappers in the page, and off until a session enables them.'],
+    ['Capture', 'request', 'Quiet mode', 'On by default. No DevTools endpoint or CDP connection, and page-authored debugger statements are ignored.'],
+    ['Capture', 'request', 'Research profile', 'A separate Brave profile kept between sessions, so sign-ins carry over.'],
+    ['Capture', 'request', 'Session modes', 'Content sessions by default. Metadata only keeps no request content.'],
+    ['Capture', 'request', 'Drop accounting', 'A full queue records a drop. Sequence gaps and sampling budgets are shown, never hidden.'],
+    ['Traffic', 'request', 'Request list', 'By tab, host and type, with search and resource filters.'],
+    ['Traffic', 'request', 'Bodies and headers', 'Request and response bodies up to 16 MiB each, headers and cookie lists, with Response and Preview.'],
+    ['Traffic', 'request', 'Trace origin', 'Opens Flow on the recorded predecessors of the selected request.'],
+    ['Traffic', 'request', 'Exports', 'A redacted Traffic copy for sharing, plus offline HAR, client project and GraphQL SDL exports. None of them sends a request.'],
+    ['Fingerprinting', 'doc', 'Eight families', 'Canvas, WebGL, Web Audio, device and layout, Permissions, Storage, WebRTC and runtime checks.'],
+    ['Fingerprinting', 'doc', 'Canvas images', 'The toDataURL output, up to 2 MiB an image, linked to the exact readback event.'],
+    ['Fingerprinting', 'doc', 'Request signal profile', 'Per-request family counts with observed parent chains apart from same-context correlation.'],
+    ['Sources', 'script', 'Captured artifacts', 'Hashed copies of loaded and runtime-generated JavaScript and Wasm, with full-text search.'],
+    ['Sources', 'script', 'Static cleanup', 'Local Rust and Oxc deobfuscation with original and cleaned side by side and mapped ranges. Nothing is executed.'],
+    ['Sources', 'script', 'Pretty print', 'JavaScript, JSON, CSS and HTML, remembered per artifact for the session.'],
+    ['Sources', 'script', 'Track calls', 'Save one exact function site and follow its calls in the next capture.'],
+    ['Sources', 'script', 'JavaScript facts and entropy map', 'Static facts about a captured script, and a byte map that points at packed regions.'],
+    ['WebAssembly', 'wasm', 'Inspect', 'Imports, exports, types, tables, memories, data segments and byte-offset disassembly.'],
+    ['WebAssembly', 'wasm', 'Readable function view', 'Folded expressions with every line mapped to its bytes. Names come only from the module.'],
+    ['WebAssembly', 'wasm', 'Basic-block graphs', 'A function drawn as its control flow graph, in Sources and in Flow.'],
+    ['WebAssembly', 'wasm', 'Trace value', 'Complete backward and forward slices through joins, memory cells, decisions and calls. Paged, with no node or depth cap.'],
+    ['WebAssembly', 'wasm', 'Function names', 'Your names keyed by module SHA-256 and function index, shown in every Wasm view.'],
+    ['WebAssembly', 'wasm', 'Offline function runs', 'Run one captured function in a local interpreter, imports stubbed, under fuel, memory and deadline limits.'],
+    ['WebAssembly', 'wasm', 'Library identification', 'Toolchain and runtime conclusions with evidence offsets, plus crypto and encoding constant matches.'],
+    ['WebAssembly', 'wasm', 'Module comparison', 'Match functions between two captured builds, tolerant of renumbering: changed, added, removed, ambiguous.'],
+    ['VM', 'wasm', 'Dispatch observations', 'Native Wasm br_table and call_indirect rows and JavaScript dispatch, as performed.'],
+    ['VM', 'wasm', 'Findings workbench', 'Program trees, handlers, effects, reachability, coverage, unknowns and host links.'],
+    ['VM', 'wasm', 'Static bytecode', 'Candidate guest bytecode analyzed without executing it.'],
+    ['VM', 'wasm', 'Opcode ledger', 'A validated record of what each opcode means, with citations and open questions.'],
+    ['VM', 'wasm', 'Analysis packs', 'Imported data-only packs that rank and compare builds. No imported code runs.'],
+    ['Flow', 'dynamic', 'Session flow graph', 'Request, navigation, async and cookie-write stacks folded into one graph across realms.'],
+    ['Flow', 'dynamic', 'Lineage and timeline', 'A request and its predecessors beside tracked calls in record order.'],
+    ['Workbench', 'quiet', 'Command palette', '⌘K searches workspaces, requests, sources and VM findings from anywhere.'],
+    ['Workbench', 'quiet', 'Cross-references', 'Press X for what points at the selection and what it points at, from recorded links only.'],
+    ['Workbench', 'quiet', 'Back and Forward', 'One trail across workspaces that restores the exact selection, range and scroll.'],
+    ['Workbench', 'quiet', 'Notebook and names', 'Evidence pins, notes and researcher names for requests, sources and handlers, kept on disk.'],
+    ['Workbench', 'quiet', 'Decoder tools', 'Byte-safe decoder chains for Base64, hex, URL, compression and JSON, plus JWT inspection.'],
+    ['Workbench', 'quiet', 'Float32 comparison', 'Compare audio or numeric buffers bit for bit: signed zero, NaN counts, deltas in ULP.'],
+    ['Workbench', 'quiet', 'Collection and Analyst', 'Saved requests that never send, and local scripts that query a frozen evidence snapshot.'],
+    ['Agents', 'script', 'Agent dock', 'Claude, ChatGPT or Grok beside the evidence, off by default, with four permission levels.'],
+    ['Agents', 'script', 'reb-api and MCP', 'The same loopback HTTP API for Claude Code or Codex over stdio. Effectful tools stay hidden until allowed.'],
+    ['Agents', 'script', 'Native console', 'Runs in a document you select, separate from capture, with document-start scripts.']
+  ];
+  var ledger = $('#ledger'), filters = $('#filters'), count = $('#count'), areas = ['All'];
+  L.forEach(function (r) {
+    if (areas.indexOf(r[0]) < 0) areas.push(r[0]);
+    var d = document.createElement('div'); d.className = 'row k-' + r[1]; d.dataset.area = r[0];
+    [['ws-tag', r[0]], ['nm', r[2]], ['ds', r[3]]].forEach(function (c) { var s = document.createElement('span'); s.className = c[0]; s.textContent = c[1]; d.appendChild(s); });
+    ledger.appendChild(d);
+  });
+  function filter(a) {
+    var n = 0;
+    $$('.row', ledger).forEach(function (d) { var on = a === 'All' || d.dataset.area === a; d.hidden = !on; if (on) n++; });
+    $$('button', filters).forEach(function (b) { b.setAttribute('aria-pressed', b.textContent === a ? 'true' : 'false'); });
+    count.textContent = n + ' of ' + L.length + ' capabilities';
+  }
+  areas.forEach(function (a) { var b = document.createElement('button'); b.type = 'button'; b.textContent = a; b.addEventListener('click', function () { filter(a); }); filters.appendChild(b); });
+  filter('All');
+})();
+</script>
+</body>
+</html>
