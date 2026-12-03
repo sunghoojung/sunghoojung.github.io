@@ -60,21 +60,22 @@ export type Project = {
   title: string;
   // A short phrase that keeps the whole entry on one line.
   summary: string;
-  // Shown before the title, as [devpost] [github] [poster]. A poster is an
-  // image under public/images/projects.
-  links: { label: "devpost" | "github" | "poster"; href: string }[];
+  // Shown before the title, as [devpost] [github] [site] [poster]. A poster is
+  // an image under public/images/projects; a site is a page under public/.
+  links: { label: "devpost" | "github" | "site" | "poster"; href: string }[];
 };
 
 export const projects: Project[] = [
   {
     id: "reverse-engineering-browser",
     title: "Reverse Engineering Browser",
-    summary: "A Brave build and Mac app that trace requests to their code",
+    summary: "A Brave build and Mac app that trace requests to code",
     links: [
       {
         label: "github",
         href: "https://github.com/sunghoojung/reverse-engineering-browser",
       },
+      { label: "site", href: "/reverse-engineering-browser/" },
     ],
   },
   {

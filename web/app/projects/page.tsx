@@ -20,7 +20,13 @@ export default function ProjectsPage() {
             {project.links.map((link) => (
               <Fragment key={link.href}>
                 <span className="project-tag">
-                  [<ExternalLink href={link.href}>{link.label}</ExternalLink>]
+                  [
+                  {link.label === "site" ? (
+                    <a href={link.href}>{link.label}</a>
+                  ) : (
+                    <ExternalLink href={link.href}>{link.label}</ExternalLink>
+                  )}
+                  ]
                 </span>{" "}
               </Fragment>
             ))}
