@@ -35,10 +35,11 @@ The Google Scholar frame shows a saved copy of the profile; see the README.
 
 ## Projects
 
-Each project is one line: its links as `[devpost]`, `[github]`, and
+Each project is one line: its links as `[devpost]`, `[github]`, `[site]`, and
 `[poster]`, its name, and a short phrase.
 
 - **Reverse Engineering Browser:** the public [repository](https://github.com/sunghoojung/reverse-engineering-browser) and its README.
+- **PlayScroll:** the [live site](https://playscroll-two.vercel.app/), supplied by the site owner on 2026-12-20, and the README of its private `sunghoojung/playscroll` repository. The repository is private, so the line links only the site.
 - **Astra NFT Bot:** `Sunghoo_Jung.tex` in the user's resume repository, for the team size and the Go backend role.
 - **LifeSaver:** the team's [Devpost submission](https://devpost.com/software/lifesaver-lnm0tz) and [repository](https://github.com/akhilm2223/yale). The placement follows Devpost.
 - **Alpha-synuclein Analysis:** the resume and the public [segment-classify-pipeline repository](https://github.com/sunghoojung/segment-classify-pipeline).

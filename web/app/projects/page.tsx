@@ -21,7 +21,7 @@ export default function ProjectsPage() {
               <Fragment key={link.href}>
                 <span className="project-tag">
                   [
-                  {link.label === "site" ? (
+                  {link.href.startsWith("/") ? (
                     <a href={link.href}>{link.label}</a>
                   ) : (
                     <ExternalLink href={link.href}>{link.label}</ExternalLink>
