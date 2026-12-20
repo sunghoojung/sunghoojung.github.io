@@ -11,6 +11,7 @@ const pages = {
   publications: read("publications.html"),
   projects: read("projects.html"),
   blog: read("blog.html"),
+  videos: read("videos.html"),
   notFound: read("404.html"),
 };
 const scholarConfig = JSON.parse(
@@ -60,7 +61,13 @@ test("pages share navigation and mark the current page", () => {
   for (const [name, html] of Object.entries(pages)) {
     const nav = html.match(/<nav aria-label="Pages">[\s\S]*?<\/nav>/)?.[0];
     assert.ok(nav, name);
-    for (const href of ["/", "/publications", "/projects", "/blog"]) {
+    for (const href of [
+      "/",
+      "/publications",
+      "/projects",
+      "/blog",
+      "/videos",
+    ]) {
       assert.ok(nav.includes(`href="${href}"`), `${name} links ${href}`);
     }
   }
@@ -68,6 +75,7 @@ test("pages share navigation and mark the current page", () => {
   assert.match(pages.publications, /href="\/publications" aria-current="page"/);
   assert.match(pages.projects, /href="\/projects" aria-current="page"/);
   assert.match(pages.blog, /href="\/blog" aria-current="page"/);
+  assert.match(pages.videos, /href="\/videos" aria-current="page"/);
   assert.doesNotMatch(pages.notFound, /aria-current="page"/);
   assert.match(pages.notFound, /Page not found/);
 });
@@ -225,6 +233,32 @@ test("blog lists each post and exports a page for it", () => {
   assert.doesNotMatch(pages.blog, /Title of the post/);
 });
 
+test("videos link to their posts on X with a local poster frame", () => {
+  const html = pages.videos;
+  assert.match(html, /<h1>Videos<\/h1>/);
+  assert.match(html, /<title>Videos \| Sunghoo Jung<\/title>/);
+  const items = [...html.matchAll(/<li id="([^"]+)">([\s\S]*?)<\/li>/g)];
+  assert.equal(items.length, 4);
+  const dates = [];
+  for (const [, id, item] of items) {
+    assert.match(
+      item,
+      /<a href="https:\/\/x\.com\/sunghoo_jung\/status\/\d+" target="_blank" rel="noreferrer noopener">/,
+      id,
+    );
+    const thumb = item.match(/<img src="\/(images\/videos\/[^"]+\.webp)"/)?.[1];
+    assert.ok(thumb, `${id} has a thumbnail`);
+    assert.ok(existsSync(new URL(thumb, out)), `${thumb} exists`);
+    assert.match(item, /class="video-duration">\d+:\d{2}</, id);
+    assert.match(item, /class="video-title">[^<]+</, id);
+    dates.push(item.match(/<time [^>]*dateTime="(\d{4}-\d{2}-\d{2})"/)?.[1]);
+  }
+  assert.ok(dates.every(Boolean), "every video has a date");
+  assert.deepEqual(dates, [...dates].sort().reverse(), "newest first");
+  assert.match(html, /Claude guardrails explained/);
+  assert.match(html, /How sneaker bots work/);
+});
+
 test("no page carries the room or details of NDA-covered rail work", () => {
   for (const [name, html] of Object.entries(pages)) {
     assert.doesNotMatch(
@@ -239,7 +273,7 @@ test("no page carries the room or details of NDA-covered rail work", () => {
       name,
     );
   }
-  for (const name of ["publications", "projects", "blog"]) {
+  for (const name of ["publications", "projects", "blog", "videos"]) {
     assert.doesNotMatch(pages[name], /Rail Lab|LiDAR/i, name);
   }
 });
