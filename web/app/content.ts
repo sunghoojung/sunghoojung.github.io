@@ -61,7 +61,8 @@ export type Project = {
   // A short phrase that keeps the whole entry on one line.
   summary: string;
   // Shown before the title, as [devpost] [github] [site] [poster]. A poster is
-  // an image under public/images/projects; a site is a page under public/.
+  // an image under public/images/projects; a site is a page under public/ or
+  // the project's own live address.
   links: { label: "devpost" | "github" | "site" | "poster"; href: string }[];
 };
 
@@ -77,6 +78,12 @@ export const projects: Project[] = [
       },
       { label: "site", href: "/reverse-engineering-browser/" },
     ],
+  },
+  {
+    id: "playscroll",
+    title: "PlayScroll",
+    summary: "A scrolling feed of indie web games you play right in the page",
+    links: [{ label: "site", href: "https://playscroll-two.vercel.app/" }],
   },
   {
     id: "astra",

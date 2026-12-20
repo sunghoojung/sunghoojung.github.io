@@ -152,7 +152,7 @@ test("each project is one line: its links, its name, and a short phrase", () => 
   const items = [...html.matchAll(/<li id="([^"]+)">([\s\S]*?)<\/li>/g)].map(
     ([, id, item]) => ({ id, item }),
   );
-  assert.equal(items.length, 7);
+  assert.equal(items.length, 8);
   for (const { id, item } of items) {
     const [tags, rest] = item.split('<strong class="project-title">');
     assert.ok(rest, `${id} has a title`);
@@ -163,12 +163,20 @@ test("each project is one line: its links, its name, and a short phrase", () => 
         // A poster is an image published with the site.
         assert.match(href, /^\/images\/projects\/[^/]+\.webp$/, id);
         assert.ok(existsSync(new URL(href.slice(1), out)), `${href} exists`);
-      } else if (label === "site") {
-        // A site is a standalone page published under public/.
+      } else if (label === "site" && href.startsWith("/")) {
+        // A standalone page published under public/.
         assert.match(href, /^\/[a-z0-9-]+\/$/, id);
         assert.ok(
           existsSync(new URL(`${href.slice(1)}index.html`, out)),
           `${href} exists`,
+        );
+      } else if (label === "site") {
+        // The project's own live address, opened in a new tab.
+        assert.equal(new URL(href).protocol, "https:", id);
+        assert.match(
+          tags,
+          /target="_blank" rel="noreferrer noopener">site</,
+          id,
         );
       } else {
         assert.equal(new URL(href).hostname, `${label}.com`, `${id}: ${label}`);
@@ -184,6 +192,10 @@ test("each project is one line: its links, its name, and a short phrase", () => 
   }
   // The About page links to /projects#reverse-engineering-browser.
   assert.ok(items.some(({ id }) => id === "reverse-engineering-browser"));
+  assert.match(
+    html,
+    /<li id="playscroll"><span class="project-tag">\[<a href="https:\/\/playscroll-two\.vercel\.app\/"/,
+  );
   assert.match(html, /Astra NFT Bot/);
   assert.match(html, /New Brunswick Crime Tracker/);
   assert.match(html, /OpenSea Monitor/);
