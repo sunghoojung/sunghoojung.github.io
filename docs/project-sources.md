@@ -49,6 +49,18 @@ Each project is one line: its links as `[devpost]`, `[github]`, and
 The AI Video Detector, Neo Seoul, and Prosthetic Hand were removed from the
 list at the site owner's request.
 
+## Videos
+
+Short videos the site owner makes and posts on X, listed at their request
+(2026-12-20). Each entry links to its post on X, where the video plays; the
+videos themselves are not hosted here. Titles are the posts' text, and dates
+and lengths come from the posts:
+
+- [Claude guardrails explained](https://x.com/sunghoo_jung/status/2134427281250783691), 2026-12-19, 3:21
+- [I counted every startup teaching AI agents to look human](https://x.com/sunghoo_jung/status/2131511329077035190), 2026-12-11, 2:40
+- [How NFT botting worked](https://x.com/sunghoo_jung/status/2130844435525337449), 2026-12-10, 6:44
+- [How sneaker bots work](https://x.com/sunghoo_jung/status/2129961681044599167), 2026-12-07, 2:57
+
 ## Images
 
 Images are local, in `web/public/images`, converted to WebP and resized to at
@@ -57,6 +69,7 @@ most 1200 pixels wide, except the NG-AutoLNS poster (below).
 | Asset                             | Origin                                                                                   |
 | --------------------------------- | ---------------------------------------------------------------------------------------- |
 | `sunghoo-jung.webp`               | Profile photo supplied by the site owner on 2026-11-12                                   |
+| `videos/*.webp`                   | Each video's poster frame as X serves it, resized to 450 × 800                           |
 | `projects/ng-autolns-poster.webp` | The quad chart on page 9 of the NG-AutoLNS proposal, extracted at its native 1344 × 1009 |
 
 The project screenshots were removed on 2026-11-24, when the Projects page

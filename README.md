@@ -1,17 +1,19 @@
 # Sunghoo Website
 
-A small personal site with four pages: About, Publications (with a Google
-Scholar embed), Projects, and Blog. It is text first, follows the visitor's
+A small personal site with five pages: About, Publications (with a Google
+Scholar embed), Projects, Blog, and Videos. It is text first, follows the visitor's
 light or dark setting, and ships no scripts.
 
 The application lives in `web`.
 
 - `web/app/page.tsx` is the About page; its text is written there.
-- `web/app/content.ts` holds the profile links, publications, and projects.
-- `web/app/publications/page.tsx`, `web/app/projects/page.tsx`, and
-  `web/app/blog` render the other pages inside the shared header and footer in
+- `web/app/content.ts` holds the profile links, publications, projects, and
+  videos.
+- `web/app/publications/page.tsx`, `web/app/projects/page.tsx`,
+  `web/app/videos/page.tsx`, and `web/app/blog` render the other pages inside the shared header and footer in
   `web/app/site-shell.tsx`. `web/app/globals.css` styles them.
-- `web/public/images` holds the profile photo and project images.
+- `web/public/images` holds the profile photo, project images, and video
+  thumbnails.
 - `web/editor` is the post editor, which exists only under `npm run dev`.
 
 `web/public/reverse-engineering-browser` is a standalone page for the Reverse
@@ -130,6 +132,7 @@ checks, builds, exports the pages as static files, tests them, and deploys them.
 The repository's Settings > Pages source must be "GitHub Actions".
 
 `npm run export` in `web` produces the same files locally in `web/out`:
-`index.html`, `publications.html`, `projects.html`, the blog pages, `404.html`,
+`index.html`, `publications.html`, `projects.html`, `videos.html`, the blog
+pages, `404.html`,
 the stylesheet, images, and the saved Scholar profile. `web/scripts/export-static.mjs` renders each page
 once and removes the framework's scripts, since no page needs them.

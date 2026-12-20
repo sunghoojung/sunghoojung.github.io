@@ -6,6 +6,7 @@ const pages = [
   { href: "/publications", label: "Publications" },
   { href: "/projects", label: "Projects" },
   { href: "/blog", label: "Blog" },
+  { href: "/videos", label: "Videos" },
 ] as const;
 
 export type PagePath = (typeof pages)[number]["href"];

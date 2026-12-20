@@ -60,6 +60,7 @@ const pages = [
     files: [`blog/${slug}.html`],
     status: 200,
   })),
+  { route: "/videos", files: ["videos.html"], status: 200 },
   { route: "/page-that-does-not-exist", files: ["404.html"], status: 404 },
 ];
 

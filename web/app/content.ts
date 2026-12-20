@@ -146,3 +146,52 @@ export const projects: Project[] = [
     ],
   },
 ];
+
+export type Video = {
+  id: string;
+  title: string;
+  // The day it was posted (UTC), as YYYY-MM-DD.
+  date: string;
+  // Length as m:ss.
+  duration: string;
+  // The post on X, where the video plays.
+  href: string;
+  // A 450×800 WebP of the video's poster frame, under public/images/videos.
+  thumbnail: string;
+};
+
+// Newest first.
+export const videos: Video[] = [
+  {
+    id: "claude-guardrails",
+    title: "Claude guardrails explained",
+    date: "2026-12-19",
+    duration: "3:21",
+    href: "https://x.com/sunghoo_jung/status/2134427281250783691",
+    thumbnail: "/images/videos/claude-guardrails.webp",
+  },
+  {
+    id: "agents-look-human",
+    title: "I counted every startup teaching AI agents to look human",
+    date: "2026-12-11",
+    duration: "2:40",
+    href: "https://x.com/sunghoo_jung/status/2131511329077035190",
+    thumbnail: "/images/videos/agents-look-human.webp",
+  },
+  {
+    id: "nft-botting",
+    title: "How NFT botting worked",
+    date: "2026-12-10",
+    duration: "6:44",
+    href: "https://x.com/sunghoo_jung/status/2130844435525337449",
+    thumbnail: "/images/videos/nft-botting.webp",
+  },
+  {
+    id: "sneaker-bots",
+    title: "How sneaker bots work",
+    date: "2026-12-07",
+    duration: "2:57",
+    href: "https://x.com/sunghoo_jung/status/2129961681044599167",
+    thumbnail: "/images/videos/sneaker-bots.webp",
+  },
+];
