@@ -80,17 +80,16 @@ test("pages share navigation and mark the current page", () => {
   assert.match(pages.notFound, /Page not found/);
 });
 
-test("about page shows the photo, labs, and labelled contact links", () => {
+test("about page shows the photo, bio, and labelled contact links", () => {
   const html = pages.about;
   assert.match(html, /<title>Sunghoo Jung<\/title>/);
   assert.match(html, /<h1>Sunghoo Jung<\/h1>/);
   assert.match(html, /<img[^>]+class="profile-photo"[^>]+alt="Sunghoo Jung"/);
-  assert.match(html, /Rutgers University/);
-  assert.match(html, /Ruixiang Tang’s lab/);
-  assert.match(html, /interpretability and model steering/);
-  assert.match(html, /href="https:\/\/rail\.rutgers\.edu\/"[^>]*>Rail Lab</);
-  assert.match(html, /Neurodegenerative Diseases Lab/);
-  assert.match(html, /I began programming at 14/);
+  assert.match(html, /Now I use that mindset on anything I’m interested in/);
+  assert.match(html, /href="https:\/\/www\.sixtyfour\.ai\/"[^>]*>Sixtyfour</);
+  // The site owner asked to leave school and the labs out of the bio.
+  assert.doesNotMatch(html, /Rutgers|TRAIL|research assistant/);
+  assert.match(html, /I started programming at 14/);
   // Icon-only links need a name for screen readers.
   for (const label of ["Email", "GitHub", "LinkedIn", "X", "Google Scholar"]) {
     assert.match(html, new RegExp(`<a[^>]+aria-label="${label}"`));
@@ -278,14 +277,13 @@ test("no page carries the room or details of NDA-covered rail work", () => {
       /bedroom|\.glb|Loading room|lo-fi radio|eevee/i,
       name,
     );
-    // The About page names the Rail Lab at a high level only.
     assert.doesNotMatch(
       html,
       /railway perception|railway monitoring|gate.state accuracy|8\.75|46\.7/i,
       name,
     );
   }
-  for (const name of ["publications", "projects", "blog", "videos"]) {
-    assert.doesNotMatch(pages[name], /Rail Lab|LiDAR/i, name);
+  for (const [name, html] of Object.entries(pages)) {
+    assert.doesNotMatch(html, /Rail Lab|LiDAR/i, name);
   }
 });
