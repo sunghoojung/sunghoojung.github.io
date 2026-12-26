@@ -4,19 +4,19 @@ The site's text lives in `web/app/content.ts` and `web/app/page.tsx`.
 
 ## Rail Lab
 
-Rail work is covered by an NDA. At the site owner's request (2026-11-12) the
-About page names the Rail Lab at a high level only: the role, that the work
-serves partners in the rail industry, and the current LiDAR focus. Images,
+Rail work is covered by an NDA. The About page named the Rail Lab at a high
+level until the role ended; the site no longer mentions it. Images,
 implementation details, metrics, and project descriptions stay excluded. Do not
 add them from a resume or local research files, and do not list rail work under
 Projects.
 
 ## About
 
-The labs and research interests on the About page are as stated by the site
-owner. The link for Ruixiang Tang's lab is his Rutgers RAD Collaboratory
-profile. The Rail Lab links to the Rutgers Rail and Transit Program site,
-rail.rutgers.edu.
+The background and interests on the About page are as stated by the site owner.
+At their request (2026-12-25) it leaves out school and the Rutgers labs, which
+they had left by then. The Sixtyfour internship is as stated by the site owner on
+2026-12-25 and links to the company's site, sixtyfour.ai. The Gallatin AI
+internship is from the owner's resume, added at their request.
 
 ## Publications
 

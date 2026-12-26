@@ -5,7 +5,7 @@ import scholar from "./scholar.json";
 export const profile = {
   name: "Sunghoo Jung",
   summary:
-    "Computer science and mathematics student at Rutgers University working on machine learning interpretability, systems, and reverse engineering.",
+    "Sunghoo Jung breaks things down to first principles across the stack: low-level C++, distributed infrastructure, reverse engineering, and AI.",
   email: "sunghoojungg@gmail.com",
   photo: {
     src: "/images/sunghoo-jung.webp",
