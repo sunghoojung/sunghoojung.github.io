@@ -151,7 +151,7 @@ test("each project is one line: its links, its name, and a short phrase", () => 
   const items = [...html.matchAll(/<li id="([^"]+)">([\s\S]*?)<\/li>/g)].map(
     ([, id, item]) => ({ id, item }),
   );
-  assert.equal(items.length, 8);
+  assert.equal(items.length, 6);
   for (const { id, item } of items) {
     const [tags, rest] = item.split('<strong class="project-title">');
     assert.ok(rest, `${id} has a title`);
@@ -195,14 +195,16 @@ test("each project is one line: its links, its name, and a short phrase", () => 
     html,
     /<li id="playscroll"><span class="project-tag">\[<a href="https:\/\/playscroll-two\.vercel\.app\/"/,
   );
+  assert.deepEqual(
+    items.slice(0, 3).map(({ id }) => id),
+    ["reverse-engineering-browser", "opensea-monitor", "astra"],
+    "the projects behind the bio come first",
+  );
   assert.match(html, /Astra NFT Bot/);
-  assert.match(html, /New Brunswick Crime Tracker/);
+  assert.match(html, /\$100 million of NFTs/);
+  assert.doesNotMatch(html, /New Brunswick Crime Tracker|NG-AutoLNS/);
   assert.match(html, /OpenSea Monitor/);
   assert.match(html, /\$100,000/);
-  assert.match(
-    html,
-    /<li id="ng-autolns"><span class="project-tag">\[<a href="\/images\/projects\/ng-autolns-poster\.webp"[^>]*>poster<\/a>\]/,
-  );
 });
 
 test("blog lists each post and exports a page for it", () => {

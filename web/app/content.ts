@@ -80,16 +80,29 @@ export const projects: Project[] = [
     ],
   },
   {
-    id: "playscroll",
-    title: "PlayScroll",
-    summary: "A scrolling feed of indie web games you play right in the page",
-    links: [{ label: "site", href: "https://playscroll-two.vercel.app/" }],
+    id: "opensea-monitor",
+    title: "OpenSea Monitor",
+    summary:
+      "A cache bypass I found got listings sooner and made me $100,000 (2021–23)",
+    links: [
+      {
+        label: "github",
+        href: "https://github.com/sunghoojung/openseamonitor",
+      },
+    ],
   },
   {
     id: "astra",
     title: "Astra NFT Bot",
-    summary: "An NFT purchasing bot from a team of six; I wrote the Go backend",
+    summary:
+      "Bought $100 million of NFTs; I was a backend dev on the team of six, working in Go",
     links: [],
+  },
+  {
+    id: "playscroll",
+    title: "PlayScroll",
+    summary: "A scrolling feed of indie web games you play right in the page",
+    links: [{ label: "site", href: "https://playscroll-two.vercel.app/" }],
   },
   {
     id: "lifesaver",
@@ -113,42 +126,6 @@ export const projects: Project[] = [
       {
         label: "github",
         href: "https://github.com/sunghoojung/segment-classify-pipeline",
-      },
-    ],
-  },
-  {
-    id: "crime-tracker",
-    title: "New Brunswick Crime Tracker",
-    summary: "A crime map with safe walking routes, won at HackRU",
-    links: [
-      {
-        label: "devpost",
-        href: "https://devpost.com/software/new-brunswick-crime-tracker",
-      },
-      {
-        label: "github",
-        href: "https://github.com/sunghoojung/crime_lookup_nb",
-      },
-    ],
-  },
-  {
-    id: "ng-autolns",
-    title: "NG-AutoLNS",
-    summary:
-      "A NASA NPWEE proposal for rover navigation with NeRF and Gaussian splatting",
-    links: [
-      { label: "poster", href: "/images/projects/ng-autolns-poster.webp" },
-    ],
-  },
-  {
-    id: "opensea-monitor",
-    title: "OpenSea Monitor",
-    summary:
-      "A cache bypass I found let it see listings faster and made me $100,000",
-    links: [
-      {
-        label: "github",
-        href: "https://github.com/sunghoojung/openseamonitor",
       },
     ],
   },
