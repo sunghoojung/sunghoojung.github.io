@@ -85,7 +85,7 @@ test("about page shows the photo, bio, and labelled contact links", () => {
   assert.match(html, /<title>Sunghoo Jung<\/title>/);
   assert.match(html, /<h1>Sunghoo Jung<\/h1>/);
   assert.match(html, /<img[^>]+class="profile-photo"[^>]+alt="Sunghoo Jung"/);
-  assert.match(html, /Now I use that mindset on anything I’m interested in/);
+  assert.match(html, /Now I bring that way of thinking to the problems I face/);
   assert.match(html, /href="https:\/\/www\.sixtyfour\.ai\/"[^>]*>Sixtyfour</);
   // The site owner asked to leave school and the labs out of the bio.
   assert.doesNotMatch(html, /Rutgers|TRAIL|research assistant/);

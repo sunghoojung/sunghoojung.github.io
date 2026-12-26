@@ -48,16 +48,16 @@ export default function AboutPage() {
             <ExternalLink href="https://x.com/sunghoo_jung/status/2130844435525337449">
               NFTs
             </ExternalLink>
-            . To beat a site, you had to know exactly how it worked, and that’s
-            how I got into{" "}
+            . To bot a site, you had to learn how the entire thing worked, and
+            that’s how I got into{" "}
             <a href="/projects#reverse-engineering-browser">
               reverse engineering
             </a>
             .
           </p>
           <p>
-            Now I use that mindset on anything I’m interested in: take it apart,
-            go all the way down the stack, and figure out how it works. I make{" "}
+            Now I bring that way of thinking to the problems I face in my life
+            and to anything new I’m unfamiliar with. I make{" "}
             <a href="/videos">videos</a> breaking down what I find.
           </p>
           <p>
