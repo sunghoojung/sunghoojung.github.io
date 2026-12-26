@@ -57,7 +57,8 @@ export default function AboutPage() {
           </p>
           <p>
             Now I bring that way of thinking to the problems I face in my life
-            and to anything new I’m unfamiliar with. I make{" "}
+            and to anything new I’m unfamiliar with, by exploring the entire
+            stack and getting down to first principles. I make{" "}
             <a href="/videos">videos</a> breaking down what I find.
           </p>
           <p>
