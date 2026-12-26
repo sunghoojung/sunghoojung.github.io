@@ -40,15 +40,13 @@ Each project is one line: its links as `[devpost]`, `[github]`, `[site]`, and
 
 - **Reverse Engineering Browser:** the public [repository](https://github.com/sunghoojung/reverse-engineering-browser) and its README.
 - **PlayScroll:** the [live site](https://playscroll-two.vercel.app/), supplied by the site owner on 2026-12-20, and the README of its private `sunghoojung/playscroll` repository. The repository is private, so the line links only the site.
-- **Astra NFT Bot:** `Sunghoo_Jung.tex` in the user's resume repository, for the team size and the Go backend role.
+- **Astra NFT Bot:** `Sunghoo_Jung.tex` in the user's resume repository, for the team size and the Go backend role. The $100 million of NFTs bought is as stated by the site owner (2026-12-25); the resume then said about $5M over two years.
 - **LifeSaver:** the team's [Devpost submission](https://devpost.com/software/lifesaver-lnm0tz) and [repository](https://github.com/akhilm2223/yale). The placement follows Devpost.
 - **Alpha-synuclein Analysis:** the resume and the public [segment-classify-pipeline repository](https://github.com/sunghoojung/segment-classify-pipeline).
-- **New Brunswick Crime Tracker:** the team's [Devpost submission](https://devpost.com/software/new-brunswick-crime-tracker) and [repository](https://github.com/sunghoojung/crime_lookup_nb). It won the Social Good Track at HackRU Fall 2025, per Devpost.
-- **NG-AutoLNS:** the team's proposal, `MASTER PROPOSAL.pdf` (Team 8), supplied by the site owner on 2026-12-02, and the NPWEE program as stated in the owner's resume facts. It is a proposal, not a built system, and the line does not say NASA funded it. Sunghoo Jung is listed as Applied ML Scientist; Andres Martinez is the Principal Investigator.
-- **OpenSea Monitor:** the public [repository](https://github.com/sunghoojung/openseamonitor), whose requests vary a query parameter so OpenSea's Cloudflare cache never answers them. The $100,000 it made is as stated by the site owner (2026-11-24).
+- **OpenSea Monitor:** the public [repository](https://github.com/sunghoojung/openseamonitor), whose requests vary a query parameter so OpenSea's Cloudflare cache never answers them. The $100,000 it made is as stated by the site owner (2026-11-24). The years are the repository's first and last activity.
 
-The AI Video Detector, Neo Seoul, and Prosthetic Hand were removed from the
-list at the site owner's request.
+The AI Video Detector, Neo Seoul, Prosthetic Hand, New Brunswick Crime Tracker,
+and NG-AutoLNS were removed from the list at the site owner's request.
 
 ## Videos
 
@@ -76,6 +74,6 @@ most 1200 pixels wide, except the NG-AutoLNS poster (below).
 The project screenshots were removed on 2026-11-24, when the Projects page
 became a list.
 
-The NG-AutoLNS poster is only opened from its `[poster]` link, so it keeps the
-full resolution of its source and is lossless WebP, which keeps its small text
+The NG-AutoLNS poster is still published but nothing links to it since the
+project left the list. It keeps the full resolution of its source and is lossless WebP, which keeps its small text
 sharp.
