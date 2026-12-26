@@ -60,10 +60,13 @@ export type Project = {
   title: string;
   // A short phrase that keeps the whole entry on one line.
   summary: string;
-  // Shown before the title, as [devpost] [github] [site] [poster]. A poster is
+  // Shown before the title, as [devpost] [github] [site] [blog] [poster]. A poster is
   // an image under public/images/projects; a site is a page under public/ or
   // the project's own live address.
-  links: { label: "devpost" | "github" | "site" | "poster"; href: string }[];
+  links: {
+    label: "devpost" | "github" | "site" | "blog" | "poster";
+    href: string;
+  }[];
 };
 
 export const projects: Project[] = [
@@ -97,6 +100,18 @@ export const projects: Project[] = [
     summary:
       "Bought $100 million of NFTs; I was a backend dev on the team of six, working in Go",
     links: [],
+  },
+  {
+    id: "hcaptcha-solver",
+    title: "hCaptcha Solver",
+    summary:
+      "A fine-tuned 4B vision-language model that averages under a second per move",
+    links: [
+      {
+        label: "blog",
+        href: "/blog/training-a-system-one-model-to-solve-captchas",
+      },
+    ],
   },
   {
     id: "playscroll",

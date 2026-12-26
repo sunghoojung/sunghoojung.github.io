@@ -151,7 +151,7 @@ test("each project is one line: its links, its name, and a short phrase", () => 
   const items = [...html.matchAll(/<li id="([^"]+)">([\s\S]*?)<\/li>/g)].map(
     ([, id, item]) => ({ id, item }),
   );
-  assert.equal(items.length, 6);
+  assert.equal(items.length, 7);
   for (const { id, item } of items) {
     const [tags, rest] = item.split('<strong class="project-title">');
     assert.ok(rest, `${id} has a title`);
@@ -162,6 +162,13 @@ test("each project is one line: its links, its name, and a short phrase", () => 
         // A poster is an image published with the site.
         assert.match(href, /^\/images\/projects\/[^/]+\.webp$/, id);
         assert.ok(existsSync(new URL(href.slice(1), out)), `${href} exists`);
+      } else if (label === "blog") {
+        // A post on this site.
+        assert.match(href, /^\/blog\/[a-z0-9-]+$/, id);
+        assert.ok(
+          existsSync(new URL(`${href.slice(1)}.html`, out)),
+          `${href} exists`,
+        );
       } else if (label === "site" && href.startsWith("/")) {
         // A standalone page published under public/.
         assert.match(href, /^\/[a-z0-9-]+\/$/, id);
@@ -204,6 +211,7 @@ test("each project is one line: its links, its name, and a short phrase", () => 
   assert.match(html, /\$100 million of NFTs/);
   assert.doesNotMatch(html, /New Brunswick Crime Tracker|NG-AutoLNS/);
   assert.match(html, /OpenSea Monitor/);
+  assert.match(html, /hCaptcha Solver/);
   assert.match(html, /\$100,000/);
 });
 
