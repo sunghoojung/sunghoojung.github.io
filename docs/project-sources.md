@@ -35,10 +35,11 @@ The Google Scholar frame shows a saved copy of the profile; see the README.
 
 ## Projects
 
-Each project is one line: its links as `[devpost]`, `[github]`, `[site]`, and
-`[poster]`, its name, and a short phrase.
+Each project is one line: its links as `[devpost]`, `[github]`, `[site]`, `[blog]`,
+and `[poster]`, its name, and a short phrase.
 
 - **Reverse Engineering Browser:** the public [repository](https://github.com/sunghoojung/reverse-engineering-browser) and its README.
+- **hCaptcha Solver:** the owner's blog post, `training-a-system-one-model-to-solve-captchas.md`, added at their request (2026-12-25). It reports a fine-tuned Qwen3-VL-4B-Instruct taking 0.72 seconds per decision on average. That is a mean over 29 recorded steps, and drags average 1.2 seconds.
 - **PlayScroll:** the [live site](https://playscroll-two.vercel.app/), supplied by the site owner on 2026-12-20, and the README of its private `sunghoojung/playscroll` repository. The repository is private, so the line links only the site.
 - **Astra NFT Bot:** `Sunghoo_Jung.tex` in the user's resume repository, for the team size and the Go backend role. The $100 million of NFTs bought is as stated by the site owner (2026-12-25); the resume then said about $5M over two years.
 - **LifeSaver:** the team's [Devpost submission](https://devpost.com/software/lifesaver-lnm0tz) and [repository](https://github.com/akhilm2223/yale). The placement follows Devpost.
